@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+<title>Модуль сдачи IT-решений</title>
+<meta name="claude:search" content="Рабочий прототип модуля клиентского портала ITPC в демо-режиме. Клиент подаёт заявку на IT-решение, модуль проверяет введённые данные, менеджер модерирует заявку, заявка проходит семь этапов с таймером SLA, приёмочные испытания по чек-листу, акт сдачи-приёмки и оценку CSAT. Похоже на сервис-деск или личный кабинет заказчика с журналом событий и показателями качества.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a shipped product screen, calm and exact
+   IDEA the client portal of an IT integrator: every request travels one route of seven stations
+   PICTURE the live route of stations with the current stage lit, next to the working form, queue or checklist
+   COLOUR warm paper ground, ink header #15202B, one orange #E2622B for the current step and the main action; green, amber, red only for states
+   TYPE Onest 600 titles, Onest 400/500 text
+   LAYOUT laptop: header bar, left menu, main panel, event log column; phone: header, menu scroller, main, log below */
+:root{color-scheme:light dark;--bg:light-dark(#F5F3EE,#0E151C);--surf:light-dark(#FFFFFF,#16202A);--surf2:light-dark(#FAF8F4,#1B2732);--ink:light-dark(#15202B,#E8ECEF);--mut:light-dark(#56616C,#9DA9B4);--line:light-dark(#DCD5C7,#2B3946);--acc:#E2622B;--acc-ink:light-dark(#A63F14,#FF9C70);--acc-bg:light-dark(#FCE9DF,#3A2015);--ok:light-dark(#1F7A47,#63CF92);--ok-bg:light-dark(#E2F2E8,#14301F);--warn:light-dark(#8A5A00,#F2C86E);--warn-bg:light-dark(#FBEFD3,#33280E);--err:light-dark(#B3261E,#FF8E86);--err-bg:light-dark(#FBE4E2,#3B1614);--top:#15202B;--topink:#F5F3EE}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Onest,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{margin:0;line-height:1.15;letter-spacing:-.01em}
+h2{font-size:24px;font-weight:600}
+h3{font-size:17px;font-weight:600}
+p{margin:0}
+.pad{padding-left:max(2.5vw,16px,env(safe-area-inset-left,0px));padding-right:max(2.5vw,16px,env(safe-area-inset-right,0px))}
+.top{background:var(--top);color:var(--topink);border-bottom:1px solid #2B3946;padding-block:12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.mark{width:34px;height:34px;border-radius:8px;background:var(--acc);display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;letter-spacing:.02em}
+.brand b{display:block;font-size:15px}
+.brand small{display:block;font-size:13px;color:#BCC7D1}
+.demo{font-size:13px;background:#2A3744;border:1px solid #3B4A58;border-radius:99px;padding:3px 10px;color:#F1C46E;white-space:nowrap}
+.clock{font-size:13px;color:#BCC7D1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.seg{display:inline-flex;border:1px solid #3B4A58;border-radius:8px;overflow:hidden}
+.seg button{background:none;border:0;padding:7px 12px;color:#BCC7D1;cursor:pointer;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--topink);color:var(--top);font-weight:600}
+.tbtn{background:none;border:1px solid #3B4A58;color:var(--topink);border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px;white-space:nowrap}
+.tbtn:hover{border-color:#6B7B8A}
+.tbtn.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.bell{position:relative}
+.bell i{font-style:normal;position:absolute;top:-7px;right:-7px;background:var(--acc);color:#fff;border-radius:99px;font-size:12px;min-width:19px;height:19px;display:grid;place-items:center;padding:0 5px}
+.shell{display:grid;grid-template-columns:210px minmax(0,1fr) 300px;gap:20px;padding-block:20px;max-width:1500px;margin:0 auto}
+.side{display:flex;flex-direction:column;gap:4px}
+.side button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;background:none;border:0;border-radius:8px;padding:10px 12px;cursor:pointer;color:var(--ink);font-size:15px}
+.side button:hover{background:var(--surf)}
+.side button[aria-current=page]{background:var(--surf);box-shadow:inset 3px 0 0 var(--acc);font-weight:600}
+.side em{font-style:normal;font-size:12px;background:var(--line);border-radius:99px;padding:1px 8px;color:var(--ink)}
+.side .lock{color:var(--mut);font-size:12px}
+.sidecap{font-size:13px;color:var(--mut);padding:0 12px 6px}
+.panel{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:20px}
+.stack>*+*{margin-top:16px}
+.hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 16px;margin-bottom:14px}
+.sub{color:var(--mut);font-size:14px}
+.btn{border:1px solid var(--line);background:var(--surf);border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:500;min-height:40px}
+.btn:hover{border-color:var(--mut)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.btn.pri:hover{filter:brightness(.95)}
+.btn.okb{background:var(--ok);border-color:var(--ok);color:light-dark(#fff,#0E151C);font-weight:600}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.chip{display:inline-block;font-size:13px;border-radius:99px;padding:2px 10px;white-space:nowrap;background:var(--surf2);border:1px solid var(--line)}
+.chip.ok{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.chip.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.chip.err{background:var(--err-bg);color:var(--err);border-color:transparent}
+.chip.acc{background:var(--acc-bg);color:var(--acc-ink);border-color:transparent}
+.grid2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+.full{grid-column:1/-1}
+.fld label{display:block;font-weight:500;font-size:14px;margin-bottom:5px}
+.fld label s{text-decoration:none;color:var(--acc-ink)}
+.fld input[type=text],.fld input[type=email],.fld input[type=tel],.fld input[type=date],.fld select,.fld textarea{width:100%;font-size:16px;border:1px solid var(--line);background:var(--surf2);border-radius:8px;padding:9px 11px}
+.fld textarea{min-height:128px;resize:vertical;line-height:1.45}
+.fld input:focus,.fld select:focus,.fld textarea:focus{outline:2px solid var(--acc);outline-offset:1px;border-color:transparent}
+.fld.bad input,.fld.bad select,.fld.bad textarea{border-color:var(--err);background:var(--err-bg)}
+.fld .msg{font-size:13px;margin-top:4px;color:var(--mut);min-height:19px}
+.fld.bad .msg{color:var(--err);font-weight:500}
+.fld.good .msg{color:var(--ok)}
+.radios{display:flex;flex-wrap:wrap;gap:6px}
+.radios label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:7px 11px;cursor:pointer;font-weight:400;margin:0;background:var(--surf2)}
+.radios input{accent-color:var(--acc);margin:0}
+.radios label:has(input:checked){border-color:var(--acc);background:var(--acc-bg)}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.fld label.fbtn{display:inline-flex;align-items:center;margin:0;cursor:pointer}
+.tick{color:var(--ok);font-weight:700;width:18px;text-align:center}
+.check,.fld label.check{display:flex;gap:9px;align-items:flex-start;font-size:14px;cursor:pointer}
+.check input{accent-color:var(--acc);width:18px;height:18px;margin:2px 0 0}
+.alert{border-radius:10px;padding:12px 14px;font-size:14px}
+.alert.err{background:var(--err-bg);color:var(--err)}
+.alert.ok{background:var(--ok-bg);color:var(--ok)}
+.alert.warn{background:var(--warn-bg);color:var(--warn)}
+.alert b{display:block;margin-bottom:2px}
+.alert ul{margin:4px 0 0;padding-left:18px}
+.prev ol{margin:8px 0 0;padding-left:0;list-style:none;counter-reset:t}
+.prev li{counter-increment:t;display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.prev li::before{content:"Т-" counter(t);font-weight:600;color:var(--acc-ink)}
+.kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;font-size:14px}
+.kv dt{color:var(--mut)}
+.kv dd{margin:0}
+.route{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));position:relative;margin:6px 0 4px}
+.route::before{content:"";position:absolute;left:7%;right:7%;top:15px;height:4px;background:var(--line);border-radius:2px}
+.route .fill{position:absolute;left:7%;top:15px;height:4px;background:var(--ink);border-radius:2px;transition:width .5s}
+.st{position:relative;text-align:center;padding:0 3px}
+.st .dot{width:34px;height:34px;border-radius:50%;margin:0 auto 7px;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--surf);border:3px solid var(--line);color:var(--mut);position:relative}
+.st.done .dot{background:var(--ink);border-color:var(--ink);color:var(--surf)}
+.st.now .dot{background:var(--acc);border-color:var(--acc);color:#fff;box-shadow:0 0 0 5px var(--acc-bg)}
+.st b{display:block;font-size:13px;font-weight:600;line-height:1.25}
+.st span{display:block;font-size:12px;color:var(--mut);line-height:1.3;margin-top:2px}
+.route.cmp .st span{display:none}
+.route.cmp .st b{font-size:12.5px}
+.st .n{position:absolute;top:-8px;left:calc(50% + 8px);background:var(--acc);color:#fff;font-size:12px;border-radius:99px;min-width:20px;height:20px;display:grid;place-items:center;padding:0 5px;font-weight:600}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;text-align:left;border:1px solid var(--line);background:var(--surf);border-radius:10px;padding:11px 13px;cursor:pointer;width:100%}
+.item:hover{border-color:var(--mut)}
+.item[aria-current=true]{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+.item b{font-weight:600}
+.item small{color:var(--mut);font-size:13px}
+.sla{border-radius:10px;padding:12px 14px;background:var(--surf2);border:1px solid var(--line)}
+.sla .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:8px}
+.sla .bar i{display:block;height:100%;background:var(--ok);transition:width .4s}
+.sla.warn .bar i{background:var(--warn)}
+.sla.err .bar i{background:var(--err)}
+.sla .big{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.sla.warn .big{color:var(--warn)}
+.sla.err .big{color:var(--err)}
+.hist{list-style:none;margin:0;padding:0;font-size:14px}
+.hist li{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.hist time{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.checks{list-style:none;margin:10px 0 0;padding:0;font-size:14px}
+.checks li{display:flex;gap:8px;padding:4px 0}
+.checks li::before{content:"✓";color:var(--ok);font-weight:700;width:16px}
+.checks li.no::before{content:"✕";color:var(--err)}
+.checks li.opt::before{content:"○";color:var(--mut)}
+.uat{list-style:none;margin:0;padding:0}
+.uat li{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.uat .code{font-weight:600;color:var(--acc-ink)}
+.uat .note{grid-column:2/-1}
+.uat .note input{width:100%;font-size:15px;border:1px solid var(--err);background:var(--err-bg);border-radius:8px;padding:7px 10px}
+.tog{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.tog button{border:0;background:var(--surf);padding:7px 11px;cursor:pointer;font-size:14px;white-space:nowrap}
+.tog button+button{border-left:1px solid var(--line)}
+.tog button.on-ok{background:var(--ok);color:light-dark(#fff,#0E151C);font-weight:600}
+.tog button.on-rem{background:var(--err);color:light-dark(#fff,#0E151C);font-weight:600}
+.meter{height:12px;border-radius:6px;background:var(--line);position:relative;overflow:visible}
+.meter i{display:block;height:100%;border-radius:6px;background:var(--ink)}
+.meter .tg{position:absolute;top:-5px;width:3px;height:22px;background:var(--acc);border-radius:2px}
+.paper{background:light-dark(#fff,#F3F1EC);color:#15202B;border:1px solid var(--line);border-radius:6px;padding:26px 28px;box-shadow:0 1px 0 var(--line)}
+.paper h3{text-align:center;font-size:17px;letter-spacing:.01em}
+.paper .c{text-align:center;font-size:14px;color:#56616C;margin-top:2px}
+.paper table{width:100%;border-collapse:collapse;font-size:14px;margin-top:14px}
+.paper td{border-top:1px solid #DCD5C7;padding:6px 4px;vertical-align:top}
+.paper td:first-child{color:#56616C;width:34%}
+.kit label{display:flex;gap:9px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line);font-size:14px;cursor:pointer}
+.kit input{accent-color:var(--ok);width:18px;height:18px;margin:1px 0 0}
+.stars{display:flex;gap:6px}
+.stars button{width:46px;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--surf2);font-size:18px;font-weight:600;cursor:pointer}
+.stars button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.kpi{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 92px;gap:10px 16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.kpi .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.kpi small{display:block;color:var(--mut);font-size:13px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{text-align:left;font-weight:600;color:var(--mut);font-size:13px;padding:6px 6px;border-bottom:1px solid var(--line)}
+.tbl td{padding:7px 6px;border-bottom:1px solid var(--line)}
+.tbl td.r,.tbl th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.log{list-style:none;margin:0;padding:0;font-size:13.5px;max-height:calc(100vh - 170px);overflow:auto}
+.log li{padding:8px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px}
+.log time{color:var(--mut);font-variant-numeric:tabular-nums}
+.log li.fresh{animation:fl 1.6s ease-out}
+.log .who{display:block;font-size:12px;color:var(--mut)}
+@keyframes fl{from{background:var(--acc-bg)}to{background:transparent}}
+.empty{text-align:center;padding:36px 16px;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--top);color:var(--topink);border-radius:10px;padding:11px 16px;font-size:14px;box-shadow:0 6px 18px #0003;max-width:min(92vw,520px);z-index:20}
+.tour{position:fixed;left:0;right:0;bottom:0;background:var(--top);color:var(--topink);padding-block:12px calc(12px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:14px;z-index:15;border-top:3px solid var(--acc)}
+.tour p{flex:1;font-size:15px}
+.tour b{color:#F1C46E;font-weight:600;margin-right:8px;white-space:nowrap}
+.flash{animation:fx 1.4s ease-out}
+@keyframes fx{0%{box-shadow:0 0 0 0 var(--acc)}30%{box-shadow:0 0 0 4px var(--acc)}100%{box-shadow:0 0 0 0 transparent}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:1180px){.shell{grid-template-columns:200px minmax(0,1fr)}.logcol{grid-column:1/-1}.log{max-height:none}}
+.split{grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr)}
+@media(max-width:900px){.grid2,.split{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.shell{grid-template-columns:minmax(0,1fr);gap:14px;padding-block:14px}.side{flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:4px}.side button{white-space:nowrap;border:1px solid var(--line);background:var(--surf)}.side button[aria-current=page]{box-shadow:inset 0 -3px 0 var(--acc)}.sidecap{display:none}.form{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.side button{flex:0 0 auto}.tbtn{padding:6px 10px;font-size:13px}.top{gap:8px 10px}.route{grid-template-columns:minmax(0,1fr);gap:10px}.route::before,.route .fill{display:none}.st{display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 10px;text-align:left;align-items:center}.st .dot{margin:0;grid-row:span 2}.st .n{left:24px;top:-6px}.kpi{grid-template-columns:minmax(0,1fr) 84px}.kpi .meter{grid-column:1/-1;grid-row:3}.uat li{grid-template-columns:40px minmax(0,1fr)}.uat .tog{grid-column:2}.panel{padding:16px}.brand small{display:none}}
+@media(max-width:600px){.route.cmp{grid-template-columns:repeat(7,minmax(0,1fr));gap:0}.route.cmp::before,.route.cmp .fill{display:block;top:12px}.route.cmp .st{display:block;text-align:center}.route.cmp .st .dot{width:26px;height:26px;margin:0 auto 4px;font-size:12px}.route.cmp .st b{display:none}.route.cmp .st.now b{display:block;white-space:nowrap;font-size:12px}.route.cmp .st:first-child.now b{text-align:left}.route.cmp .st:last-child.now b{text-align:right}}
+</style>
+
+<header class="top pad">
+  <div class="brand"><div class="mark">ITPC</div><div><b>Клиентский портал ITPC</b><small>Модуль управления разработкой и передачей IT-решений</small></div></div>
+  <span class="demo">Демо-режим: тестовые данные</span>
+  <span class="clock" id="clock"></span>
+  <div class="seg" role="group" aria-label="Роль"><button id="r-client" data-a="role" data-v="client">Клиент</button><button id="r-manager" data-a="role" data-v="manager">Менеджер ITPC</button></div>
+  <button class="tbtn bell" id="bell" data-a="bell">Уведомления<i id="bellN" hidden></i></button>
+  <button class="tbtn" id="pause" data-a="pause">Пауза времени</button>
+  <button class="tbtn go" id="tourBtn" data-a="tour">Демо-сценарий</button>
+  <button class="tbtn" data-a="reset">Сбросить</button>
+</header>
+
+<div class="shell pad">
+  <nav class="side" id="nav" aria-label="Разделы модуля"></nav>
+  <main id="view"></main>
+  <aside class="logcol"><div class="panel"><div class="hd" style="margin-bottom:6px"><h3>Журнал событий</h3><span class="sub" id="logN"></span></div><ul class="log" id="log"></ul></div></aside>
+</div>
+<div class="toast" id="toast" hidden></div>
+<div class="tour pad" id="tour" hidden><p id="tourTxt"></p><button class="tbtn" id="tourPause" data-a="tourPause">Пауза</button><button class="tbtn" data-a="tourStop">Остановить</button></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const p2 = n => String(n).padStart(2, '0');
+const fd = d => `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.${d.getFullYear()}`;
+const ft = d => `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+const fdt = d => `${p2(d.getDate())}.${p2(d.getMonth() + 1)} ${ft(d)}`;
+const ymd = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const pru = s => { const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec((s || '').trim()); if (!m) return null; const d = new Date(+m[3], +m[2] - 1, +m[1]); return d.getMonth() === +m[2] - 1 ? d : null; };
+const pl = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
+const pct = (a, b) => (b ? a / b * 100 : 0);
+const n1 = x => x.toFixed(1).replace('.', ',');
+const HOL = ['2026-12-16', '2027-01-01', '2027-01-02', '2027-01-07'];
+const DAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+const isWork = d => d.getDay() % 6 !== 0 && !HOL.includes(ymd(d));
+const addWork = (d, n) => { const x = new Date(d); x.setHours(0, 0, 0, 0); let k = 0; while (k < n) { x.setDate(x.getDate() + 1); if (isWork(x)) k++; } return x; };
+const dayStart = d => { const x = new Date(d); if (isWork(x) && x.getHours() < 9) { x.setHours(9, 0, 0, 0); return x; } if (isWork(x) && x.getHours() < 18) return x; do { x.setDate(x.getDate() + 1); x.setHours(9, 0, 0, 0); } while (!isWork(x)); return x; };
+const addWH = (d, h) => { let x = dayStart(d), left = h * 60; for (;;) { const end = new Date(x); end.setHours(18, 0, 0, 0); const use = Math.min((end - x) / 60000, left); x = new Date(x.getTime() + use * 60000); left -= use; if (left <= 0) return x; x = dayStart(new Date(end.getTime() + 60000)); } };
+const workMin = (a, b) => { if (b < a) return -workMin(b, a); let m = 0, x = new Date(a); while (x < b) { const s = new Date(x); s.setHours(9, 0, 0, 0); const e = new Date(x); e.setHours(18, 0, 0, 0); if (isWork(x)) { const lo = Math.max(x, s), hi = Math.min(b, e); if (hi > lo) m += (hi - lo) / 60000; } x = new Date(x); x.setDate(x.getDate() + 1); x.setHours(0, 0, 0, 0); } return Math.round(m); };
+const dur = m => { const a = Math.abs(m), h = Math.floor(a / 60), mm = a % 60; return h ? `${h} ч ${p2(mm)} мин` : `${mm} мин`; };
+
+const SLA = { 'Низкий': 16, 'Средний': 8, 'Высокий': 4, 'Критический': 1 };
+const TYPES = ['Новое решение', 'Доработка', 'Интеграция', 'Сопровождение'];
+const PMS = ['Ахметов Д.', 'Ким А.', 'Петрова Е.'];
+const CLIENT = 'ТОО «Каспий Логистик»';
+const ST = [
+  ['Модерация', 'менеджер проверяет заявку'], ['ТЗ и чек-лист', 'ТЗ по ГОСТ 34.602-2020'], ['Разработка', 'спринты Scrum'],
+  ['Тестирование', 'конвейер GitLab CI/CD'], ['Приёмка (UAT)', 'проверка с клиентом'], ['Передача и акт', 'документы, код, акт'], ['Сопровождение', 'обращения по SLA'],
+];
+const KIT = [['user', 'Руководство пользователя'], ['admin', 'Руководство администратора'], ['code', 'Исходный код в GitLab, тег версии v1.0'], ['deploy', 'Инструкция по развёртыванию'], ['uat', 'Протокол приёмочных испытаний']];
+const VIEWS = [['new', 'Новая заявка'], ['list', 'Заявки и статусы'], ['mod', 'Модерация'], ['uat', 'Приёмка (UAT)'], ['act', 'Акт и оценка'], ['kpi', 'Показатели']];
+const ARCH = [
+  ['ITPC-1029', 'Интернет-магазин запчастей', 12, 12, true, 5, 0], ['ITPC-1030', 'Учёт заявок сервисного центра', 9, 9, true, 4, 1],
+  ['ITPC-1031', 'Чат-бот поддержки', 7, 6, false, 4, 1], ['ITPC-1032', 'Интеграция с банком', 11, 11, true, 5, 0],
+  ['ITPC-1033', 'Склад: учёт по штрихкодам', 10, 9, true, 5, 0], ['ITPC-1034', 'Кабинет арендатора', 8, 8, true, 5, 0],
+  ['ITPC-1035', 'Отчёты для бухгалтерии', 9, 8, true, 4, 1], ['ITPC-1036', 'Лендинг акции', 6, 6, true, 5, 0],
+].map(([id, title, n, first, onTime, csat, rework]) => ({ id, title, n, first, onTime, csat, rework, kit: true }));
+
+const mk = (list, ok = 0) => list.map((t, i) => ({ t, st: i < ok ? 'ok' : 'wait', note: '', first: i < ok }));
+function seed() {
+  const now = new Date(2026, 11, 14, 9, 0);
+  const at = (d, h, m) => new Date(2026, 11, d, h, m);
+  const R = (o) => ({ rework: 0, kit: {}, csat: null, csatNote: '', attach: '', sprint: [1, 2], ci: [], ciN: 50, contact: 'Сейтова Мадина', email: 'm.seitova@kaspiy-log.kz', phone: '+7 701 555 20 14', ...o });
+  const reqs = [
+    R({ id: 'ITPC-1037', title: 'Сайт-каталог продукции', client: CLIENT, type: 'Новое решение', prio: 'Средний', due: '2026-12-18', created: at(23 - 22, 10, 5), stage: 5, pm: 'Ким А.', sprint: [3, 3],
+      reqs: mk(['Каталог на 400 позиций с фильтром по категориям', 'Карточка товара с фото и характеристиками', 'Поиск по названию и артикулу', 'Форма запроса цены с отправкой менеджеру', 'Выгрузка каталога из 1С раз в сутки', 'Вёрстка под телефон и планшет', 'Админ-панель для правки товаров', 'Страница открывается не дольше 2 секунд', 'Ночная резервная копия базы'], 9),
+      kit: { user: true, admin: true, uat: true }, sla: { due: at(1, 18, 0), met: true },
+      hist: [[at(1, 10, 5), 'Заявка создана клиентом'], [at(1, 11, 20), 'Модерация пройдена, РП Ким А.'], [at(4, 15, 0), 'ТЗ и чек-лист согласованы'], [at(10, 12, 0), 'Сборка #48 прошла: 96 тестов без ошибок'], [at(11, 17, 30), 'Приёмка завершена: 9 из 9 требований подтверждены']] }),
+    R({ id: 'ITPC-1038', title: 'Портал дилеров', client: 'ТОО «Steppe Retail»', type: 'Новое решение', prio: 'Высокий', due: '2026-12-10', created: at(2, 9, 40), stage: 6, pm: 'Ахметов Д.', sprint: [2, 2],
+      reqs: mk(['Вход дилера по договору', 'Прайс-лист с персональными скидками', 'Заказ из корзины в 1С', 'История заказов', 'Статус отгрузки', 'Акты сверки в PDF', 'Уведомления о новых ценах', 'Роли менеджера и бухгалтера дилера', 'Журнал действий', 'Инструкция пользователя'], 10),
+      kit: { user: true, admin: true, code: true, deploy: true, uat: true }, csat: 5, csatNote: 'Сдали в срок, всё по чек-листу', onTime: true, sla: { due: at(2, 13, 40), met: true },
+      hist: [[at(2, 9, 40), 'Заявка создана'], [at(9, 16, 0), 'Акт подписан, оценка CSAT 5']] }),
+    R({ id: 'ITPC-1039', title: 'Интеграция склада с 1С', client: CLIENT, type: 'Интеграция', prio: 'Высокий', due: '2026-12-22', created: at(3, 14, 15), stage: 4, pm: 'Ахметов Д.', sprint: [2, 2],
+      reqs: mk(['Обмен остатками между складом и 1С каждые 15 минут', 'Заказы из 1С приходят на склад без ручного ввода', 'Статус отгрузки возвращается в 1С', 'Журнал ошибок обмена с повторной отправкой', 'Письмо ответственному при сбое обмена', 'Сверка остатков по запросу из 1С', 'Права доступа по ролям склада', 'Инструкция для кладовщиков'], 3),
+      sla: { due: at(3, 18, 0), met: true }, attach: 'ТЗ_обмен_1С.pdf',
+      hist: [[at(3, 14, 15), 'Заявка создана клиентом'], [at(3, 15, 0), 'Модерация пройдена, РП Ахметов Д.'], [at(7, 11, 0), 'ТЗ и чек-лист согласованы'], [at(11, 16, 40), 'Сборка #61 прошла: 132 теста без ошибок'], [at(11, 17, 0), 'Передано на приёмку (UAT)']] }),
+    R({ id: 'ITPC-1040', title: 'Мобильное приложение курьера', client: 'ТОО «Жол Экспресс»', type: 'Новое решение', prio: 'Высокий', due: '2027-01-15', created: at(4, 10, 0), stage: 2, pm: 'Петрова Е.', sprint: [2, 3],
+      reqs: mk(['Список доставок на день', 'Маршрут на карте', 'Фото и подпись получателя', 'Работа без интернета', 'Отчёт курьера за смену', 'Push-уведомления о новых заказах']),
+      sla: { due: at(4, 14, 0), met: true }, hist: [[at(4, 10, 0), 'Заявка создана'], [at(8, 12, 0), 'ТЗ и чек-лист согласованы'], [at(11, 18, 0), 'Спринт 1 закрыт, демо клиенту проведено']] }),
+    R({ id: 'ITPC-1041', title: 'Онлайн-запись в сервисный центр', client: 'ИП «Тех Сервис»', type: 'Доработка', prio: 'Средний', due: '2026-12-25', created: at(7, 9, 30), stage: 3, pm: 'Ким А.', sprint: [1, 1], ci: [[2, 148], [0, 148]], ciN: 57,
+      reqs: mk(['Выбор услуги и свободного времени', 'SMS-напоминание за день', 'Отмена записи клиентом', 'Расписание мастеров в админ-панели', 'Выгрузка записей в Excel']),
+      sla: { due: at(7, 17, 30), met: true }, hist: [[at(7, 9, 30), 'Заявка создана'], [at(8, 10, 0), 'ТЗ и чек-лист согласованы'], [at(11, 18, 0), 'Спринт 1 закрыт, версия передана на тестирование']] }),
+    R({ id: 'ITPC-1042', title: 'Отчёты по продажам в BI', client: 'ТОО «Алтын Трейд»', type: 'Интеграция', prio: 'Средний', due: '2027-01-12', created: at(11, 12, 30), stage: 0, pm: '', attach: 'ТЗ_отчёты_BI.pdf', contact: 'Бекова Алия', email: 'a.bekova@altyn-trade.kz', phone: '+7 777 555 31 08',
+      reqs: mk(['Продажи по дням и филиалам', 'Сравнение с планом месяца', 'Топ-20 товаров по выручке', 'Автообновление данных из 1С каждый час']), hist: [[at(11, 12, 30), 'Заявка создана клиентом']] }),
+    R({ id: 'ITPC-1043', title: 'Модуль скидок в CRM', client: 'ТОО «Нур Маркет»', type: 'Доработка', prio: 'Низкий', due: '2026-12-22', created: at(14, 8, 30), stage: 0, pm: '', contact: 'Оспанов Ерлан', email: 'e.ospanov@nur-market.kz', phone: '+7 705 555 47 90',
+      reqs: mk(['Скидка по карте лояльности', 'Скидка на день рождения']), hist: [[at(14, 8, 30), 'Заявка создана клиентом']] }),
+  ];
+  reqs.forEach(r => { if (!r.sla) r.sla = { due: addWH(r.created, SLA[r.prio]), met: null }; });
+  return {
+    now, role: 'client', view: 'new', sel: 'ITPC-1039', uatSel: 'ITPC-1039', actSel: 'ITPC-1037', csatFor: null, csatPick: 0, seq: 1044, paused: false,
+    reqs, tickets: [40, 38], notif: 0, tried: false, touched: {}, made: null,
+    draft: { contact: '', email: '', phone: '', title: '', type: '', reqs: '', due: '', prio: 'Средний', attach: '', agree: false },
+    mod: {}, log: [
+      { t: at(14, 8, 30), who: 'Клиент', txt: 'ТОО «Нур Маркет» создало заявку ITPC-1043' },
+      { t: at(11, 17, 0), who: 'Система', txt: 'ITPC-1039 передана на приёмку (UAT), клиент уведомлён' },
+      { t: at(11, 16, 40), who: 'GitLab CI/CD', txt: 'Сборка #61 по ITPC-1039 прошла: 132 теста без ошибок' },
+      { t: at(11, 12, 30), who: 'Клиент', txt: 'ТОО «Алтын Трейд» создало заявку ITPC-1042' },
+    ],
+  };
+}
+let S = seed();
+const byId = id => S.reqs.find(r => r.id === id);
+const mine = () => S.reqs.filter(r => S.role === 'manager' || r.client === CLIENT);
+const tick = (r, txt) => r.hist.push([new Date(S.now), txt]);
+function log(who, txt, clientNote) {
+  S.log.unshift({ t: new Date(S.now), who, txt, fresh: true });
+  if (clientNote) S.notif++;
+  renderLog(); renderTop();
+}
+let toastT;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3800); }
+const flash = sel => { const el = $(sel); if (el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } };
+
+// ---------- validation ----------
+const minDue = () => addWork(S.now, 10);
+const lines = s => s.split('\n').map(x => x.trim()).filter(Boolean);
+function check(f, v) {
+  const d = S.draft;
+  v = v ?? d[f];
+  switch (f) {
+    case 'contact': return v.trim().length < 3 ? 'Укажите, кто принимает решение со стороны клиента' : '';
+    case 'email': return !/^[^\s@]+@[^\s@]+\.[a-zа-я]{2,}$/i.test(v.trim()) ? 'Нужен адрес вида name@company.kz' : '';
+    case 'phone': { const n = v.replace(/\D/g, ''); return !(n.length === 11 && /^[78]7/.test(n)) ? `Номер в формате +7 7XX XXX XX XX, сейчас цифр: ${n.length}` : ''; }
+    case 'title': return v.trim().length < 5 ? 'Коротко назовите решение, минимум 5 символов' : '';
+    case 'type': return !v ? 'Выберите тип работ' : '';
+    case 'reqs': { const L = lines(v); if (L.length < 3) return `Нужно минимум 3 требования, по одному в строке. Сейчас: ${L.length}`; const k = L.findIndex(x => x.length < 10); return k >= 0 ? `Требование Т-${k + 1} слишком короткое: опишите, что должно работать` : ''; }
+    case 'due': { if (!v) return 'Укажите желаемую дату сдачи'; const dd = pru(v); if (!dd) return 'Дата в формате дд.мм.гггг, например 15.01.2027'; const m = minDue(); return dd < m ? `Слишком близкий срок: на разработку и приёмку нужно не меньше 10 рабочих дней, то есть не раньше ${fd(m)}` : ''; }
+    case 'agree': return !v ? 'Нужно согласие с регламентом сдачи' : '';
+  }
+  return '';
+}
+const FIELDS = ['contact', 'email', 'phone', 'title', 'type', 'reqs', 'due', 'agree'];
+const LABELS = { contact: 'Контактное лицо', email: 'E-mail', phone: 'Телефон', title: 'Название решения', type: 'Тип работ', reqs: 'Требования', due: 'Дата сдачи', agree: 'Согласие с регламентом' };
+const HINT = { contact: 'Ф. И. О. ответственного за приёмку', email: 'На него придут уведомления о статусе', phone: 'Для срочных вопросов по заявке', title: 'Как решение будет называться в акте', type: '', reqs: 'Каждая строка станет пунктом чек-листа приёмки', due: '', agree: '' };
+function paintField(f) {
+  const box = $(`#w-${f}`); if (!box) return;
+  const e = check(f); const show = S.tried || S.touched[f];
+  box.classList.toggle('bad', !!(e && show));
+  box.classList.toggle('good', !e && show && f !== 'agree');
+  const m = box.querySelector('.msg');
+  if (m) m.textContent = e && show ? e : (!e && show && f !== 'agree' ? 'Заполнено верно' : (f === 'due' ? `Не раньше ${fd(minDue())}: минимум 10 рабочих дней` : HINT[f]));
+}
+function paintPreview() {
+  const L = lines(S.draft.reqs);
+  const el = $('#pv-reqs'); if (el) el.innerHTML = L.length ? `<ol>${L.map(t => `<li><span>${esc(t)}</span></li>`).join('')}</ol>` : '<p class="sub" style="margin-top:8px">Пока пусто. Впишите требования слева, по одному в строке.</p>';
+  const c = $('#pv-n'); if (c) c.textContent = `${L.length} ${pl(L.length, 'пункт', 'пункта', 'пунктов')}`;
+  const s = $('#pv-sla'); if (s) s.textContent = `${SLA[S.draft.prio]} рабочих ч, до ${fdt(addWH(S.now, SLA[S.draft.prio]))}`;
+}
+
+// ---------- views ----------
+const SHORT = ['Модерация', 'ТЗ', 'Разработка', 'Тесты', 'Приёмка', 'Акт', 'Поддержка'];
+function routeHTML(r, counts) {
+  const cur = r ? r.stage : -1;
+  const w = r ? (Math.min(cur, 6) / 6 * 86) : 0;
+  return `<div class="route${r ? ' cmp' : ''}" id="route"><div class="fill" style="width:${w}%"></div>${ST.map((s, i) => `<div class="st ${r ? (i < cur || (i === 6 && cur === 6) ? 'done' : i === cur ? 'now' : '') : ''}"><div class="dot">${i + 1}${counts && counts[i] ? `<span class="n">${counts[i]}</span>` : ''}</div><b>${r ? SHORT[i] : s[0]}</b><span>${s[1]}</span></div>`).join('')}</div>`;
+}
+function slaHTML(r) {
+  if (r.stage > 0 || r.returned) {
+    if (r.sla.met === true) return `<div class="sla"><span class="chip ok">SLA первого ответа выполнен</span> <span class="sub">ответ менеджера до ${fdt(r.sla.due)}</span></div>`;
+    if (r.sla.met === false) return `<div class="sla err"><span class="chip err">SLA первого ответа нарушен</span> <span class="sub">срок был до ${fdt(r.sla.due)}</span></div>`;
+  }
+  const total = SLA[r.prio] * 60, left = workMin(S.now, r.sla.due), p = Math.max(0, Math.min(100, left / total * 100));
+  const cls = left < 0 ? 'err' : p < 35 ? 'warn' : '';
+  return `<div class="sla ${cls} sla-live" data-id="${r.id}"><div class="row" style="justify-content:space-between"><span class="sub">Первый ответ менеджера по SLA (${SLA[r.prio]} рабочих ч, приоритет «${r.prio}»)</span><span class="big">${left < 0 ? 'просрочено на ' + dur(left) : 'осталось ' + dur(left)}</span></div><div class="bar"><i style="width:${p}%"></i></div><p class="sub" style="margin-top:6px">Срок ответа: ${fdt(r.sla.due)}${left < 0 ? '. Заявка эскалирована руководителю службы поддержки' : ''}</p></div>`;
+}
+function vNew() {
+  const d = S.draft, m = minDue();
+  const f = (id, inner, cls = '') => `<div class="fld ${cls}" id="w-${id}"><label for="f-${id}">${LABELS[id]} <s>*</s></label>${inner}<p class="msg"></p></div>`;
+  const ok = S.made ? byId(S.made) : null;
+  return `<div class="stack">
+  <div class="hd"><div><h2>Новая заявка на IT-решение</h2><p class="sub">${esc(CLIENT)}, личный кабинет клиента. Поля со звёздочкой обязательны</p></div><span class="chip">Шаг 1 из 7: заявка уходит на модерацию</span></div>
+  ${ok ? `<div class="alert ok" id="madeOk"><b>Заявка ${ok.id} создана и отправлена на модерацию</b>Менеджер ITPC ответит по SLA до ${fdt(ok.sla.due)}. Из требований собран чек-лист приёмки: ${ok.reqs.length} ${pl(ok.reqs.length, 'пункт', 'пункта', 'пунктов')}. <button class="btn" style="margin-left:6px" data-a="open" data-v="${ok.id}">Открыть заявку</button></div>` : ''}
+  <div id="sum"></div>
+  <div class="grid2">
+  <form class="panel form" id="frm" novalidate>
+    ${f('contact', `<input type="text" id="f-contact" value="${esc(d.contact)}" autocomplete="off">`)}
+    ${f('email', `<input type="email" id="f-email" value="${esc(d.email)}" autocomplete="off">`)}
+    ${f('phone', `<input type="tel" id="f-phone" value="${esc(d.phone)}" placeholder="+7 7XX XXX XX XX" autocomplete="off">`)}
+    ${f('type', `<select id="f-type"><option value="">Выберите</option>${TYPES.map(t => `<option ${d.type === t ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}
+    ${f('title', `<input type="text" id="f-title" value="${esc(d.title)}" autocomplete="off">`, 'full')}
+    ${f('reqs', `<textarea id="f-reqs" placeholder="Например: Обмен заказами с 1С каждые 15 минут">${esc(d.reqs)}</textarea>`, 'full')}
+    ${f('due', `<input type="text" id="f-due" value="${esc(d.due)}" placeholder="дд.мм.гггг" inputmode="numeric" autocomplete="off">`)}
+    <div class="fld" id="w-prio"><label>Приоритет <s>*</s></label><div class="radios">${Object.keys(SLA).map(p => `<label><input type="radio" name="prio" value="${p}" ${d.prio === p ? 'checked' : ''}>${p}</label>`).join('')}</div><p class="msg">Определяет срок первого ответа по SLA</p></div>
+    <div class="fld full" id="w-attach"><label>ТЗ или другие файлы клиента</label><label class="btn fbtn" for="f-attach">Прикрепить файл</label><input type="file" id="f-attach" class="vh"><p class="msg">${d.attach ? 'Приложено: ' + esc(d.attach) : 'Необязательно, но ускоряет модерацию'}</p></div>
+    <div class="fld full" id="w-agree"><label class="check" for="f-agree" style="font-weight:400"><input type="checkbox" id="f-agree" ${d.agree ? 'checked' : ''}><span>Согласен с регламентом сдачи: приёмка по чек-листу требований, акт сдачи-приёмки и оценка CSAT</span></label><p class="msg"></p></div>
+    <div class="full row"><button class="btn pri" type="submit" id="send">Отправить на модерацию</button><button class="btn" type="button" data-a="sample">Заполнить пример</button></div>
+  </form>
+  <div class="panel prev"><h3>Что сделает модуль</h3><p class="sub" style="margin-top:4px">Предпросмотр меняется, пока вы вводите данные</p>
+    <dl class="kv" style="margin-top:12px"><dt>Номер заявки</dt><dd>ITPC-${S.seq}</dd><dt>Первый ответ</dt><dd id="pv-sla"></dd><dt>Самый ранний срок</dt><dd>${fd(m)}</dd><dt>Дальше</dt><dd>модерация, ТЗ, разработка, тесты, приёмка, акт</dd></dl>
+    <div class="row" style="justify-content:space-between;margin-top:16px"><h3>Чек-лист приёмки</h3><span class="chip acc" id="pv-n"></span></div>
+    <div id="pv-reqs"></div></div>
+  </div></div>`;
+}
+function afterNew() {
+  FIELDS.forEach(paintField); paintPreview();
+  const frm = $('#frm');
+  frm.addEventListener('input', e => {
+    const id = e.target.id.replace('f-', '');
+    if (e.target.name === 'prio') { S.draft.prio = e.target.value; paintPreview(); return; }
+    if (id === 'attach') return;
+    if (id === 'agree') S.draft.agree = e.target.checked; else S.draft[id] = e.target.value;
+    if (id === 'phone') { const n = e.target.value.replace(/\D/g, '').slice(0, 11); if (n.length >= 2) { const g = [n.slice(0, 1), n.slice(1, 4), n.slice(4, 7), n.slice(7, 9), n.slice(9, 11)].filter(Boolean); const v = '+' + g.join(' ').replace(/^\+8/, '+7'); e.target.value = v.replace(/^\+8/, '+7'); S.draft.phone = e.target.value; } }
+    if (id === 'due' && e.inputType !== 'deleteContentBackward') { const n = e.target.value.replace(/\D/g, '').slice(0, 8); const v = [n.slice(0, 2), n.slice(2, 4), n.slice(4, 8)].filter(Boolean).join('.'); if (/^\d/.test(e.target.value)) { e.target.value = v; S.draft.due = v; } }
+    if (id === 'reqs') { S.touched.reqs = S.touched.reqs || lines(S.draft.reqs).length >= 3; paintPreview(); }
+    if (S.touched[id] || S.tried || id === 'agree' || id === 'type' || (id === 'due' && S.draft.due.length === 10)) { S.touched[id] = true; paintField(id); }
+    if (S.tried) paintSum();
+  });
+  frm.addEventListener('focusout', e => { const id = e.target.id.replace('f-', ''); if (FIELDS.includes(id)) { S.touched[id] = true; paintField(id); } });
+  $('#f-attach').addEventListener('change', e => { const f = e.target.files[0]; S.draft.attach = f ? f.name : ''; $('#w-attach .msg').textContent = f ? 'Приложено: ' + f.name : 'Необязательно, но ускоряет модерацию'; });
+  frm.addEventListener('submit', e => { e.preventDefault(); submitNew(); });
+}
+function paintSum() {
+  const bad = FIELDS.filter(f => check(f));
+  $('#sum').innerHTML = S.tried && bad.length ? `<div class="alert err" id="sumBox"><b>Заявка не отправлена: исправьте ${bad.length} ${bad.length === 1 ? 'поле' : bad.length < 5 ? 'поля' : 'полей'}</b><ul>${bad.map(f => `<li><a href="#f-${f}" data-a="focus" data-v="${f}" style="color:inherit">${LABELS[f]}</a>: ${esc(check(f).charAt(0).toLowerCase() + check(f).slice(1))}</li>`).join('')}</ul></div>` : '';
+}
+function submitNew() {
+  S.tried = true; FIELDS.forEach(paintField); paintSum();
+  const bad = FIELDS.filter(f => check(f));
+  if (bad.length) { log('Модуль', `Проверка формы: заявка не отправлена, ошибок ${bad.length} (${bad.map(f => LABELS[f].toLowerCase()).join(', ')})`); flash('#sumBox'); return false; }
+  const d = S.draft, id = 'ITPC-' + S.seq++;
+  const r = { id, title: d.title.trim(), client: CLIENT, type: d.type, prio: d.prio, due: ymd(pru(d.due)), created: new Date(S.now), stage: 0, pm: '', contact: d.contact.trim(), email: d.email.trim(), phone: d.phone, attach: d.attach, rework: 0, kit: {}, csat: null, csatNote: '', sprint: [1, 2], ci: [[0, 120]], ciN: 10, reqs: mk(lines(d.reqs)), hist: [] };
+  r.sla = { due: addWH(r.created, SLA[r.prio]), met: null };
+  tick(r, 'Заявка создана клиентом, чек-лист приёмки собран из ' + r.reqs.length + ' требований');
+  S.reqs.push(r); S.made = id; S.sel = id;
+  S.draft = { contact: '', email: '', phone: '', title: '', type: '', reqs: '', due: '', prio: 'Средний', attach: '', agree: false }; S.tried = false; S.touched = {};
+  log('Клиент', `${CLIENT} создало заявку ${id}. Таймер SLA запущен: ответ до ${fdt(r.sla.due)}`);
+  toast(`Заявка ${id} отправлена на модерацию`);
+  render(); return id;
+}
+function vList() {
+  const L = mine(), counts = ST.map((_, i) => L.filter(r => r.stage === i).length);
+  if (!L.find(r => r.id === S.sel)) S.sel = L[0] && L[0].id;
+  const r = byId(S.sel);
+  return `<div class="stack">
+  <div class="hd"><div><h2>Заявки и статусы</h2><p class="sub">${S.role === 'manager' ? 'Менеджер видит заявки всех клиентов' : 'Клиент видит только заявки своей компании: ' + esc(CLIENT)}</p></div><span class="chip">${L.length} ${pl(L.length, 'заявка', 'заявки', 'заявок')}</span></div>
+  <div class="panel"><h3 style="margin-bottom:12px">Сколько заявок на каждом этапе</h3>${routeHTML(null, counts)}</div>
+  <div class="grid2 split">
+    <div class="list">${L.map(x => `<button class="item" data-a="sel" data-v="${x.id}" aria-current="${x.id === S.sel}"><span><b>${x.id}</b> ${esc(x.title)}<br><small>${S.role === 'manager' ? esc(x.client) + ', ' : ''}срок ${fd(pd(x.due))}</small></span><span>${stageChip(x)}</span></button>`).join('')}</div>
+    ${r ? cardHTML(r) : '<div class="panel empty">Заявок пока нет</div>'}
+  </div></div>`;
+}
+function stageChip(r) {
+  if (r.returned) return '<span class="chip warn">нужно уточнение</span>';
+  if (r.stage === 0 && workMin(S.now, r.sla.due) < 0) return '<span class="chip err">модерация, SLA нарушен</span>';
+  return `<span class="chip ${r.stage === 6 ? 'ok' : r.stage === 0 ? 'warn' : 'acc'}">${ST[r.stage][0]}</span>`;
+}
+function cardHTML(r) {
+  const okN = r.reqs.filter(x => x.st === 'ok').length, M = S.role === 'manager';
+  let act = '';
+  if (r.returned && !M) act = `<div class="alert warn"><b>Менеджер вернул заявку на уточнение</b>${esc(r.returned)}</div><div class="fld" id="w-add" style="margin-top:10px"><label for="f-add">Добавьте требования, по одному в строке</label><textarea id="f-add" style="min-height:90px"></textarea><p class="msg"></p></div><button class="btn pri" data-a="resend" data-v="${r.id}">Отправить повторно</button>`;
+  else if (r.returned) act = `<div class="alert warn"><b>Ждём уточнения от клиента</b>${esc(r.returned)}</div>`;
+  else if (r.stage === 0) act = M ? `<button class="btn pri" data-a="go" data-v="mod">Открыть модерацию</button>` : `<p class="sub">Заявка у менеджера ITPC на модерации.</p>`;
+  else if (r.stage === 1) act = M ? `<button class="btn pri" data-a="next" data-v="${r.id}">ТЗ согласовано с клиентом, начать разработку</button>` : `<p class="sub">Аналитик готовит ТЗ по ГОСТ 34.602-2020, клиент согласует чек-лист.</p>`;
+  else if (r.stage === 2) act = M ? `<button class="btn pri" data-a="sprint" data-v="${r.id}">Закрыть спринт ${r.sprint[0]} из ${r.sprint[1]} (демо клиенту проведено)</button>` : `<p class="sub">Идёт спринт ${r.sprint[0]} из ${r.sprint[1]}. В конце спринта команда показывает результат.</p>`;
+  else if (r.stage === 3) act = M ? `<button class="btn pri" data-a="ci" data-v="${r.id}" id="ciBtn">Запустить конвейер CI/CD</button>${r.ciLast ? `<div class="alert ${r.ciLast[0] ? 'err' : 'ok'}" style="margin-top:10px" id="ciRes"><b>Сборка #${r.ciN}: ${r.ciLast[0] ? `не прошли ${r.ciLast[0]} из ${r.ciLast[1]} тестов` : `${r.ciLast[1]} тестов без ошибок`}</b>${r.ciLast[0] ? 'Версия не уходит клиенту: задача возвращена разработчику' : 'Версия передана на приёмку'}</div>` : ''}` : `<p class="sub">Версия проходит автоматические тесты. Клиенту её покажут только после успешной сборки.</p>${r.ciLast && r.ciLast[0] ? `<div class="alert warn" style="margin-top:10px">Последняя сборка не прошла тесты, команда исправляет ошибки</div>` : ''}`;
+  else if (r.stage === 4) act = `<button class="btn pri" data-a="goUat" data-v="${r.id}">Перейти к приёмке</button>`;
+  else if (r.stage === 5) act = `<button class="btn pri" data-a="goAct" data-v="${r.id}">Перейти к акту</button>`;
+  else act = `<div class="alert ok"><b>Решение сдано и на сопровождении</b>Оценка клиента: ${r.csat ?? 'нет'} из 5${r.csatNote ? '. «' + esc(r.csatNote) + '»' : ''}</div>`;
+  return `<div class="panel" id="card"><div class="hd"><div><p class="sub">${r.id}, ${esc(r.type.toLowerCase())}</p><h2 style="font-size:21px">${esc(r.title)}</h2></div>${stageChip(r)}</div>
+  ${routeHTML(r)}
+  <dl class="kv" style="margin:16px 0"><dt>Клиент</dt><dd>${esc(r.client)}, ${esc(r.contact)}</dd><dt>Срок сдачи</dt><dd>${fd(pd(r.due))}</dd><dt>Руководитель проекта</dt><dd>${esc(r.pm || 'назначит менеджер')}</dd><dt>Требования</dt><dd>${r.reqs.length}, подтверждено при приёмке: ${okN}</dd>${r.attach ? `<dt>Файлы</dt><dd>${esc(r.attach)}</dd>` : ''}</dl>
+  ${slaHTML(r)}
+  <div style="margin-top:14px">${act}</div>
+  <h3 style="margin:18px 0 6px">История заявки</h3><ul class="hist">${r.hist.slice().reverse().map(h => `<li><time>${fdt(h[0])}</time><span>${esc(h[1])}</span></li>`).join('')}</ul></div>`;
+}
+function checksOf(r) {
+  const m = addWork(r.created, 10);
+  return [
+    ['Контакты клиента указаны', !!(r.contact && r.email && r.phone)],
+    [`Требований не меньше 3 (сейчас ${r.reqs.length})`, r.reqs.length >= 3],
+    [`Срок ${fd(pd(r.due))} не раньше ${fd(m)}`, pd(r.due) >= m],
+    [r.attach ? `ТЗ клиента приложено: ${r.attach}` : 'ТЗ клиента не приложено (необязательно)', r.attach ? true : null],
+  ];
+}
+function vMod() {
+  if (S.role !== 'manager') return `<div class="panel empty" id="deny"><h2 style="color:var(--ink)">Раздел доступен только менеджеру ITPC</h2><p style="margin-top:8px">Права в модуле настроены по ролям: клиент подаёт заявки, видит свои статусы, принимает работу и подписывает акт. Модерацию ведёт менеджер.</p><button class="btn" style="margin-top:14px" data-a="role" data-v="manager">Переключиться на менеджера</button></div>`;
+  const Q = S.reqs.filter(r => r.stage === 0 && !r.returned);
+  return `<div class="stack"><div class="hd"><div><h2>Модерация заявок</h2><p class="sub">Менеджер проверяет полноту заявки, назначает руководителя проекта или возвращает на уточнение</p></div><span class="chip ${Q.length ? 'warn' : 'ok'}">в очереди: ${Q.length}</span></div>
+  ${Q.length ? Q.map(r => { const C = checksOf(r), fail = C.some(c => c[1] === false), m = S.mod[r.id] || {}; return `<div class="panel" id="m-${r.id}"><div class="hd"><div><p class="sub">${r.id}, ${esc(r.client)}, создана ${fdt(r.created)}</p><h3 style="font-size:19px">${esc(r.title)}</h3></div><span class="chip">${esc(r.type)}, ${r.prio.toLowerCase()} приоритет</span></div>
+    <div class="grid2"><div>${slaHTML(r)}<ul class="checks">${C.map(c => `<li class="${c[1] === false ? 'no' : c[1] === null ? 'opt' : ''}">${esc(c[0])}</li>`).join('')}</ul>
+    <p class="sub" style="margin-top:8px">Требования: ${r.reqs.map((x, i) => `Т-${i + 1} ${esc(x.t)}`).join('; ')}</p></div>
+    <div><div class="fld"><label for="pm-${r.id}">Руководитель проекта</label><select id="pm-${r.id}" data-pm="${r.id}"><option value="">Выберите</option>${PMS.map(p => `<option ${m.pm === p ? 'selected' : ''}>${p}</option>`).join('')}</select><p class="msg">${fail ? 'Принять нельзя: заявка не прошла проверку' : 'Нужен, чтобы принять заявку'}</p></div>
+    <div class="fld ${m.bad ? 'bad' : ''}" id="wc-${r.id}"><label for="cm-${r.id}">Комментарий клиенту</label><textarea id="cm-${r.id}" data-cm="${r.id}" style="min-height:70px" placeholder="${fail ? 'Что уточнить: например, добавьте требования и перенесите срок' : 'Необязательно'}">${esc(m.cm || '')}</textarea><p class="msg">${m.bad ? 'Чтобы вернуть заявку, напишите, что уточнить (от 10 символов)' : ''}</p></div>
+    <div class="row"><button class="btn okb" data-a="accept" data-v="${r.id}" ${fail || !m.pm ? 'disabled' : ''}>Принять в работу</button><button class="btn" data-a="ret" data-v="${r.id}">Вернуть на уточнение</button></div></div></div></div>`; }).join('') : '<div class="panel empty">Очередь пуста: все заявки обработаны</div>'}
+  </div>`;
+}
+function vUat() {
+  const E = mine().filter(r => r.stage === 4);
+  if (!E.find(r => r.id === S.uatSel)) S.uatSel = E[0] && E[0].id;
+  const r = byId(S.uatSel);
+  if (!r) return `<div class="panel empty"><h2 style="color:var(--ink)">Сейчас нет заявок на приёмке</h2><p style="margin-top:8px">Заявка попадает сюда после успешной сборки и тестов.</p></div>`;
+  const ok = r.reqs.filter(x => x.st === 'ok').length, rem = r.reqs.filter(x => x.st === 'rem'), n = r.reqs.length, C = S.role === 'client';
+  const remOk = rem.length && rem.every(x => x.note.trim().length >= 5);
+  return `<div class="stack"><div class="hd"><div><h2>Приёмочные испытания (UAT)</h2><p class="sub">Клиент проверяет каждое требование чек-листа. Цель проекта: не меньше 95 % требований с первого предъявления</p></div>
+  ${E.length > 1 ? `<select class="btn" data-uatsel="1">${E.map(x => `<option value="${x.id}" ${x.id === r.id ? 'selected' : ''}>${x.id} ${esc(x.title)}</option>`).join('')}</select>` : `<span class="chip acc">${r.id}</span>`}</div>
+  <div class="panel" id="uat"><div class="hd"><div><h3 style="font-size:19px">${esc(r.title)}</h3><p class="sub">${esc(r.client)}, срок сдачи ${fd(pd(r.due))}${r.rework ? `, раунд приёмки ${r.rework + 1}` : ''}</p></div><div style="text-align:right"><div class="sla" style="padding:6px 12px;display:inline-block"><span class="big" style="font-size:20px">${ok} из ${n}</span> <span class="sub">подтверждено, ${Math.round(pct(ok, n))} %</span></div></div></div>
+  <div class="meter" style="margin-bottom:12px"><i style="width:${pct(ok, n)}%;background:var(--ok)"></i><span class="tg" style="left:95%"></span></div>
+  ${C ? '' : '<div class="alert warn" style="margin-bottom:10px">Отмечает клиент. Переключитесь на роль «Клиент», чтобы проверить требования</div>'}
+  <ul class="uat">${r.reqs.map((x, i) => `<li><span class="code">Т-${i + 1}</span><span>${esc(x.t)}</span><span class="tog"><button data-a="mark" data-v="${i}" data-s="ok" class="${x.st === 'ok' ? 'on-ok' : ''}" ${C ? '' : 'disabled'}>Подтверждено</button><button data-a="mark" data-v="${i}" data-s="rem" class="${x.st === 'rem' ? 'on-rem' : ''}" ${C ? '' : 'disabled'}>Замечание</button></span>${x.st === 'rem' ? `<span class="note"><input type="text" data-note="${i}" value="${esc(x.note)}" placeholder="Что не так: опишите замечание"></span>` : ''}</li>`).join('')}</ul>
+  <div class="row" style="margin-top:14px"><button class="btn okb" data-a="uatDone" ${C && ok === n ? '' : 'disabled'}>Завершить приёмку</button><button class="btn" data-a="uatBack" ${C && remOk ? '' : 'disabled'}>Отправить на доработку (${rem.length})</button><span class="sub">${ok === n ? 'Все требования подтверждены, можно переходить к акту' : rem.length ? 'Замечания вернутся команде, после исправления будет новый раунд приёмки' : `Осталось проверить: ${n - ok}`}</span></div></div></div>`;
+}
+function vAct() {
+  const E = mine().filter(r => r.stage === 5 || r.id === S.csatFor);
+  if (!E.find(r => r.id === S.actSel)) S.actSel = E[0] && E[0].id;
+  const r = byId(S.actSel);
+  if (!r) return `<div class="panel empty"><h2 style="color:var(--ink)">Нет актов на подписании</h2><p style="margin-top:8px">Акт формируется после завершения приёмки.</p></div>`;
+  const kitN = KIT.filter(k => r.kit[k[0]]).length, M = S.role === 'manager', signed = r.stage === 6;
+  const ok = r.reqs.filter(x => x.st === 'ok').length;
+  return `<div class="stack"><div class="hd"><div><h2>Акт сдачи-приёмки и оценка</h2><p class="sub">Менеджер передаёт комплект, клиент подписывает акт и оценивает работу</p></div>
+  ${E.length > 1 ? `<select class="btn" data-actsel="1">${E.map(x => `<option value="${x.id}" ${x.id === r.id ? 'selected' : ''}>${x.id} ${esc(x.title)}</option>`).join('')}</select>` : `<span class="chip acc">${r.id}</span>`}</div>
+  <div class="grid2"><div class="paper" id="paper"><h3>АКТ СДАЧИ-ПРИЁМКИ № А-${r.id.slice(5)}</h3><p class="c">от ${fd(S.now)}, г. Алматы</p>
+    <table><tr><td>Исполнитель</td><td>ITPC</td></tr><tr><td>Заказчик</td><td>${esc(r.client)}</td></tr><tr><td>Решение</td><td>${esc(r.title)} (заявка ${r.id})</td></tr><tr><td>Приёмка</td><td>Подтверждено требований: ${ok} из ${r.reqs.length} по чек-листу UAT</td></tr><tr><td>Передано</td><td>${kitN} из ${KIT.length} позиций комплекта</td></tr><tr><td>Срок</td><td>план ${fd(pd(r.due))}, факт ${fd(S.now)}, ${S.now <= new Date(pd(r.due).getTime() + 86399000) ? 'в срок' : 'с опозданием'}</td></tr><tr><td>Подписи</td><td>${signed ? `<b style="color:#1F7A47">подписан клиентом ${fdt(r.signedAt)}</b>` : 'ожидает подписи клиента'}</td></tr></table></div>
+  <div class="stack"><div class="panel kit"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3>Комплект передачи</h3><span class="chip ${kitN === KIT.length ? 'ok' : 'warn'}">${kitN} из ${KIT.length}</span></div>
+    ${KIT.map(k => M && !signed ? `<label><input type="checkbox" data-kit="${k[0]}" ${r.kit[k[0]] ? 'checked' : ''}>${k[1]}</label>` : `<label style="cursor:default"><span class="tick" style="color:${r.kit[k[0]] ? 'var(--ok)' : 'var(--mut)'}">${r.kit[k[0]] ? '✓' : '○'}</span>${k[1]}${r.kit[k[0]] ? '' : '<span class="sub" style="margin-left:auto">ещё не передано</span>'}</label>`).join('')}
+    <p class="sub" style="margin-top:8px">${M ? (signed ? 'Акт подписан, комплект закрыт' : 'Отмечает менеджер при передаче') : 'Отмечает менеджер ITPC при передаче'}</p></div>
+    ${signed ? csatHTML(r) : `<div class="panel"><button class="btn pri" data-a="sign" id="signBtn" ${!M && kitN === KIT.length ? '' : 'disabled'}>Подписать акт</button><p class="sub" style="margin-top:8px">${M ? 'Подписывает клиент в своём кабинете' : kitN === KIT.length ? 'Комплект полный, акт можно подписать' : `Подписать можно после передачи полного комплекта: не хватает ${KIT.length - kitN}`}</p></div>`}
+  </div></div></div>`;
+}
+function csatHTML(r) {
+  if (r.csat) return `<div class="panel" id="csat"><h3>Оценка клиента (CSAT)</h3><p style="font-size:30px;font-weight:600;margin-top:6px">${r.csat} из 5</p><p class="sub">${r.csatNote ? '«' + esc(r.csatNote) + '»' : 'Без комментария'}. Решение передано на сопровождение по SLA</p></div>`;
+  const need = S.csatPick && S.csatPick <= 3;
+  return `<div class="panel" id="csat"><h3>Оцените работу по заявке</h3><p class="sub" style="margin:4px 0 10px">Анкета CSAT: насколько вы довольны результатом, от 1 до 5</p>
+  <div class="stars">${[1, 2, 3, 4, 5].map(i => `<button data-a="star" data-v="${i}" class="${S.csatPick >= i ? 'on' : ''}" ${S.role === 'client' ? '' : 'disabled'} aria-label="${i} из 5">${i}</button>`).join('')}</div>
+  <div class="fld ${S.csatErr ? 'bad' : ''}" style="margin-top:10px"><label for="f-csat">Комментарий${need ? ' <s>*</s>' : ''}</label><textarea id="f-csat" style="min-height:64px">${esc(S.csatNote || '')}</textarea><p class="msg">${S.csatErr || (need ? 'При оценке 3 и ниже напишите, что улучшить' : '')}</p></div>
+  <button class="btn pri" data-a="csat" ${S.csatPick && S.role === 'client' ? '' : 'disabled'}>Отправить оценку</button></div>`;
+}
+function stats() {
+  const done = [...ARCH, ...S.reqs.filter(r => r.stage === 6 && r.csat).map(r => ({ id: r.id, title: r.title, n: r.reqs.length, first: r.reqs.filter(x => x.first).length, onTime: r.onTime, csat: r.csat, rework: r.rework, kit: KIT.every(k => r.kit[k[0]]) }))];
+  const N = done.length, sum = k => done.reduce((s, x) => s + (typeof x[k] === 'boolean' ? +x[k] : x[k]), 0);
+  const mod = S.reqs.filter(r => r.sla.met !== null), metM = mod.filter(r => r.sla.met).length;
+  const live = S.reqs.filter(r => r.stage === 0 && !r.returned && workMin(S.now, r.sla.due) < 0).length;
+  const slaA = S.tickets[1] + metM, slaB = S.tickets[0] + mod.length + live;
+  return { done, N, rows: [
+    ['Требования подтверждены с первого предъявления', `${sum('first')} из ${sum('n')} требований`, pct(sum('first'), sum('n')), 95, n1(pct(sum('first'), sum('n'))) + ' %', true],
+    ['Полный комплект документации и кода при сдаче', `${sum('kit')} из ${N} сдач`, pct(sum('kit'), N), 100, Math.round(pct(sum('kit'), N)) + ' %', true],
+    ['Доработки после сдачи, на одно решение', `${sum('rework')} на ${N} решений, в проектах 2026 г. было 1,0`, sum('rework') / N * 100, 70, n1(sum('rework') / N), false],
+    ['Оценка клиентов CSAT, из 5', `${N} анкет`, sum('csat') / N / 5 * 100, 90, (sum('csat') / N).toFixed(2).replace('.', ','), true],
+    ['Обращения и первые ответы в сроки SLA', `${slaA} из ${slaB}`, pct(slaA, slaB), 95, n1(pct(slaA, slaB)) + ' %', true],
+    ['Решения сданы в согласованный срок', `${sum('onTime')} из ${N} решений`, pct(sum('onTime'), N), 90, n1(pct(sum('onTime'), N)) + ' %', true],
+  ] };
+}
+function vKpi() {
+  const K = stats(), good = K.rows.filter(r => r[5] ? r[2] >= r[3] - 1e-9 : r[2] <= r[3]).length;
+  return `<div class="stack"><div class="hd"><div><h2>Показатели качества: ${good} из 6 на уровне цели</h2><p class="sub">Критерии из устава проекта. Считаются по закрытым заявкам демо-режима и обновляются после каждого действия</p></div><span class="chip ${good === 6 ? 'ok' : 'warn'}">${good === 6 ? 'все критерии выполнены' : 'есть отставание'}</span></div>
+  <div class="panel" id="kpis">${K.rows.map(r => { const hit = r[5] ? r[2] >= r[3] - 1e-9 : r[2] <= r[3]; return `<div class="kpi"><div><b>${r[0]}</b><small>${r[1]}. Цель: ${r[5] ? (r[3] === 90 && r[0].includes('CSAT') ? 'не ниже 4,5' : 'не меньше ' + r[3] + ' %') : 'не больше 0,7'}</small></div><div class="meter"><i style="width:${Math.min(100, r[2])}%;background:${hit ? 'var(--ok)' : 'var(--warn)'}"></i><span class="tg" style="left:calc(${r[3]}% - 1px)"></span></div><div class="v" style="color:${hit ? 'var(--ok)' : 'var(--warn)'}">${r[4]}</div></div>`; }).join('')}
+  <p class="sub" style="margin-top:10px">Оранжевая метка на шкале показывает цель. Для доработок лучше меньше: шкала показывает долю от уровня 2026 г.</p></div>
+  <div class="panel"><h3 style="margin-bottom:8px">Закрытые заявки: ${K.N}</h3><div class="scroll"><table class="tbl"><thead><tr><th>Заявка</th><th>Решение</th><th class="r">Требования</th><th class="r">С первого раза</th><th class="r">В срок</th><th class="r">CSAT</th></tr></thead><tbody>${K.done.slice().reverse().map(x => `<tr><td>${x.id}</td><td>${esc(x.title)}</td><td class="r">${x.n}</td><td class="r">${x.first}</td><td class="r">${x.onTime ? 'да' : 'нет'}</td><td class="r">${x.csat}</td></tr>`).join('')}</tbody></table></div></div></div>`;
+}
+
+// ---------- render ----------
+function renderTop() {
+  const d = S.now; $('#clock').textContent = `Демо-время: ${DAYS[d.getDay()]} ${fd(d)}, ${ft(d)}`;
+  $('#r-client').setAttribute('aria-pressed', S.role === 'client'); $('#r-manager').setAttribute('aria-pressed', S.role === 'manager');
+  const b = $('#bellN'); b.hidden = !S.notif || S.role !== 'client'; b.textContent = S.notif;
+  $('#bell').hidden = S.role !== 'client';
+  $('#pause').textContent = S.paused ? 'Пустить время' : 'Пауза времени';
+  const L = mine(), cnt = { list: L.filter(r => r.stage < 6).length, mod: S.reqs.filter(r => r.stage === 0 && !r.returned).length, uat: L.filter(r => r.stage === 4).length, act: L.filter(r => r.stage === 5).length };
+  $('#nav').innerHTML = `<p class="sidecap">Модуль в портале</p>` + VIEWS.map(([k, t]) => `<button data-a="go" data-v="${k}" ${S.view === k ? 'aria-current="page"' : ''}><span>${t}</span>${k === 'mod' && S.role !== 'manager' ? '<span class="lock">менеджер</span>' : cnt[k] ? `<em>${cnt[k]}</em>` : ''}</button>`).join('');
+}
+function renderLog() {
+  const k = S.log.length, m10 = k % 10, m100 = k % 100; $('#logN').textContent = k + (m10 === 1 && m100 !== 11 ? ' событие' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? ' события' : ' событий');
+  $('#log').innerHTML = S.log.slice(0, 40).map(e => `<li class="${e.fresh ? 'fresh' : ''}"><time>${ft(e.t)}</time><span><span class="who">${esc(e.who)}</span>${esc(e.txt)}</span></li>`).join('');
+  S.log.forEach(e => { e.fresh = false; });
+}
+const V = { new: vNew, list: vList, mod: vMod, uat: vUat, act: vAct, kpi: vKpi };
+function render() {
+  renderTop(); $('#view').innerHTML = V[S.view]();
+  if (S.view === 'new') afterNew();
+  renderLog();
+}
+function liveSla() {
+  document.querySelectorAll('.sla-live').forEach(el => { const r = byId(el.dataset.id); if (r) el.outerHTML = slaHTML(r); });
+  S.reqs.filter(r => r.stage === 0 && !r.returned && !r.breachLogged && workMin(S.now, r.sla.due) < 0).forEach(r => { r.breachLogged = true; tick(r, 'SLA первого ответа нарушен, эскалация руководителю службы поддержки'); log('Модуль', `SLA по ${r.id} нарушен: заявка эскалирована руководителю службы поддержки`); if (S.view === 'list' || S.view === 'kpi') render(); });
+  $('#clock').textContent = `Демо-время: ${DAYS[S.now.getDay()]} ${fd(S.now)}, ${ft(S.now)}`;
+}
+setInterval(() => { if (S.paused) return; S.now = new Date(S.now.getTime() + 60000); liveSla(); }, 1000);
+
+// ---------- actions ----------
+const A = {
+  role: v => { S.role = v; render(); },
+  go: v => { S.view = v; S.made = v === 'new' ? S.made : null; render(); window.scrollTo({ top: 0 }); },
+  bell: () => { S.notif = 0; S.view = 'list'; render(); },
+  pause: () => { S.paused = !S.paused; renderTop(); },
+  reset: () => { stopTour(); S = seed(); render(); toast('Демо-данные сброшены'); },
+  focus: v => { const el = $('#f-' + v); if (el) el.focus(); },
+  sample: () => { Object.assign(S.draft, { contact: 'Сейтова Мадина', email: 'm.seitova@kaspiy-log.kz', phone: '+7 701 555 20 14', title: 'Мобильный кабинет водителя', type: 'Новое решение', reqs: 'Список рейсов водителя на неделю\nОтметка прибытия и отгрузки с фото\nОбмен данными с 1С каждые 15 минут\nУведомление диспетчеру о задержке рейса', due: fd(addWork(S.now, 20)), agree: true }); S.touched = {}; FIELDS.forEach(f => { S.touched[f] = true; }); render(); },
+  open: v => { S.sel = v; S.view = 'list'; S.made = null; render(); },
+  sel: v => { S.sel = v; render(); },
+  goUat: v => { S.uatSel = v; S.view = 'uat'; render(); },
+  goAct: v => { S.actSel = v; S.view = 'act'; render(); },
+  accept: v => { const r = byId(v), m = S.mod[v] || {}; r.pm = m.pm; r.stage = 1; r.sla.met = workMin(S.now, r.sla.due) >= 0; tick(r, `Модерация пройдена, назначен РП ${r.pm}${m.cm ? ' Комментарий: ' + m.cm : ''}`); log('Менеджер', `${v} принята в работу, назначен РП ${r.pm} SLA первого ответа ${r.sla.met ? 'выполнен' : 'нарушен'}`, r.client === CLIENT); toast(`${v} принята в работу`); render(); },
+  ret: v => { const r = byId(v), m = S.mod[v] || (S.mod[v] = {}); if ((m.cm || '').trim().length < 10) { m.bad = true; render(); flash('#wc-' + v); return; } m.bad = false; r.returned = m.cm.trim(); r.sla.met = workMin(S.now, r.sla.due) >= 0; tick(r, 'Возвращена на уточнение: ' + r.returned); log('Менеджер', `${v} возвращена клиенту на уточнение`, r.client === CLIENT); toast(`${v} возвращена на уточнение`); render(); },
+  resend: v => { const r = byId(v), L = lines(($('#f-add') || {}).value || ''); if (!L.length) { const w = $('#w-add'); w.classList.add('bad'); w.querySelector('.msg').textContent = 'Добавьте хотя бы одно требование'; return; } r.reqs.push(...mk(L)); r.returned = null; r.sla = { due: addWH(S.now, SLA[r.prio]), met: null }; r.breachLogged = false; tick(r, `Клиент дополнил заявку: +${L.length} требований, повторная модерация`); log('Клиент', `${v} дополнена и снова на модерации`); render(); },
+  next: v => { const r = byId(v); r.stage = 2; tick(r, 'ТЗ и чек-лист согласованы с клиентом, начата разработка'); log('Менеджер', `${v}: ТЗ согласовано, спринт 1 начат`, r.client === CLIENT); render(); },
+  sprint: v => { const r = byId(v); tick(r, `Спринт ${r.sprint[0]} закрыт, демо клиенту проведено`); if (r.sprint[0] >= r.sprint[1]) { r.stage = 3; log('Менеджер', `${v}: последний спринт закрыт, версия передана на тестирование`, r.client === CLIENT); } else { r.sprint[0]++; log('Менеджер', `${v}: спринт закрыт, начат спринт ${r.sprint[0]}`); } render(); },
+  ci: v => { const r = byId(v); const res = r.ci.length ? r.ci.shift() : [0, 120]; r.ciN++; r.ciLast = res; if (res[0]) { tick(r, `Сборка #${r.ciN}: не прошли ${res[0]} из ${res[1]} тестов, возврат разработчику`); log('GitLab CI/CD', `${v}: сборка #${r.ciN} не прошла, ${res[0]} из ${res[1]} тестов с ошибками. Клиенту версия не уходит`); } else { r.stage = 4; tick(r, `Сборка #${r.ciN} прошла: ${res[1]} тестов без ошибок, передано на приёмку (UAT)`); log('GitLab CI/CD', `${v}: сборка #${r.ciN} прошла, ${res[1]} тестов. Клиент приглашён на приёмку`, r.client === CLIENT); } render(); },
+  mark: (v, b) => { const r = byId(S.uatSel), x = r.reqs[+v]; x.st = b.dataset.s; if (x.st === 'ok' && r.rework === 0) x.first = true; if (x.st === 'rem') x.first = false; render(); if (x.st === 'rem') { const i = document.querySelector(`[data-note="${v}"]`); if (i) i.focus(); } },
+  uatDone: () => { const r = byId(S.uatSel); r.stage = 5; S.actSel = r.id; tick(r, `Приёмка завершена: ${r.reqs.length} из ${r.reqs.length} требований подтверждены`); log('Клиент', `${r.id}: приёмка завершена, формируется акт сдачи-приёмки`); toast('Приёмка завершена, акт сформирован'); render(); },
+  uatBack: () => { const r = byId(S.uatSel), rem = r.reqs.filter(x => x.st === 'rem'); r.stage = 2; r.rework++; r.sprint = [1, 1]; r.ci = [[0, 140]]; rem.forEach(x => { x.st = 'wait'; }); tick(r, `Замечаний ${rem.length}: ${rem.map(x => x.note).join('; ')}. Возврат в разработку`); log('Клиент', `${r.id}: ${rem.length} замечаний по приёмке, заявка вернулась в разработку`); toast('Замечания отправлены команде'); render(); },
+  sign: () => { const r = byId(S.actSel); r.stage = 6; r.signedAt = new Date(S.now); r.onTime = S.now <= new Date(pd(r.due).getTime() + 86399000); S.csatFor = r.id; S.csatPick = 0; S.csatNote = ''; S.csatErr = ''; tick(r, 'Акт сдачи-приёмки подписан клиентом'); log('Клиент', `${r.id}: акт подписан${r.onTime ? ', решение сдано в срок' : ', сдача с опозданием'}`); render(); },
+  star: v => { S.csatPick = +v; S.csatNote = ($('#f-csat') || {}).value || ''; S.csatErr = ''; render(); },
+  csat: () => { const r = byId(S.csatFor), note = ($('#f-csat') || {}).value.trim(); if (S.csatPick <= 3 && note.length < 5) { S.csatErr = 'При оценке 3 и ниже напишите, что улучшить'; S.csatNote = note; render(); return; } r.csat = S.csatPick; r.csatNote = note; tick(r, `Оценка CSAT ${r.csat} из 5. Решение передано на сопровождение`); log('Клиент', `${r.id}: оценка CSAT ${r.csat} из 5, показатели пересчитаны`); toast('Спасибо! Оценка сохранена'); render(); },
+  tour: () => runTour(),
+  tourStop: () => stopTour(),
+  tourPause: () => { tourHold = !tourHold; $('#tourPause').textContent = tourHold ? 'Продолжить' : 'Пауза'; },
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; if (b.tagName === 'A') e.preventDefault(); A[b.dataset.a] && A[b.dataset.a](b.dataset.v, b); });
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.pm) { (S.mod[t.dataset.pm] = S.mod[t.dataset.pm] || {}).pm = t.value; render(); }
+  if (t.dataset.uatsel) { S.uatSel = t.value; render(); }
+  if (t.dataset.actsel) { S.actSel = t.value; render(); }
+  if (t.dataset.kit) { const r = byId(S.actSel); r.kit[t.dataset.kit] = t.checked; const k = KIT.find(x => x[0] === t.dataset.kit); if (t.checked) { tick(r, 'Передано: ' + k[1]); log('Менеджер', `${r.id}: передано «${k[1]}»`); } render(); }
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.cm) { (S.mod[t.dataset.cm] = S.mod[t.dataset.cm] || {}).cm = t.value; }
+  if (t.dataset.note !== undefined) { const r = byId(S.uatSel); r.reqs[+t.dataset.note].note = t.value; const btn = document.querySelector('[data-a="uatBack"]'); const rem = r.reqs.filter(x => x.st === 'rem'); if (btn) btn.disabled = !(rem.length && rem.every(x => x.note.trim().length >= 5)); }
+});
+
+// ---------- demo scenario ----------
+let tourOn = false, tourHold = false;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const hold = async ms => { await sleep(ms); while (tourHold && tourOn) await sleep(200); };
+const setVal = (id, v) => { const el = $('#f-' + id); if (!el) return; el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+async function runTour() {
+  if (tourOn) return; tourOn = true; S.paused = true;
+  const T = $('#tour'); T.hidden = false;
+  let newId = null;
+  const steps = [
+    ['Клиент открывает форму новой заявки в портале', () => { S.role = 'client'; S.view = 'new'; S.made = null; render(); }],
+    ['Клиент вводит данные, часть из них с ошибками', () => { setVal('contact', 'Сейтова Мадина'); setVal('email', 'seitova.kaspiy-log.kz'); setVal('phone', '+7 701 555'); setVal('type', 'Интеграция'); setVal('title', 'Выгрузка накладных в 1С'); setVal('reqs', 'Накладные выгружаются в 1С автоматически\nОшибки'); setVal('due', fd(addWork(S.now, 4))); }],
+    ['Модуль проверяет поля и показывает, что исправить', () => { submitNew(); }],
+    ['Клиент исправляет данные: модуль сразу подтверждает каждое поле', () => { setVal('email', 'm.seitova@kaspiy-log.kz'); setVal('phone', '+7 701 555 20 14'); setVal('reqs', 'Накладные выгружаются в 1С автоматически\nЖурнал ошибок выгрузки с повторной отправкой\nОтчёт по выгруженным накладным за день'); setVal('due', fd(addWork(S.now, 15))); const a = $('#f-agree'); a.checked = true; a.dispatchEvent(new Event('input', { bubbles: true })); FIELDS.forEach(f => { S.touched[f] = true; paintField(f); }); paintSum(); }],
+    ['Заявка отправлена: модуль присвоил номер, собрал чек-лист и запустил таймер SLA', () => { newId = submitNew(); }],
+    ['Менеджер ITPC видит заявку в очереди модерации', () => { S.role = 'manager'; S.view = 'mod'; S.mod[newId] = { pm: 'Ким А.', cm: '' }; render(); }],
+    ['Проверка пройдена: менеджер назначает руководителя проекта и принимает заявку', () => { A.accept(newId); S.view = 'list'; S.sel = newId; render(); }],
+    ['Конвейер CI/CD проверяет версию по заявке ITPC-1041: тесты не прошли', () => { S.sel = 'ITPC-1041'; render(); A.ci('ITPC-1041'); }],
+    ['Ошибки исправлены, повторная сборка проходит, клиента зовут на приёмку', () => { A.ci('ITPC-1041'); }],
+    ['Клиент проверяет требования ITPC-1039 по чек-листу', () => { S.role = 'client'; S.view = 'uat'; S.uatSel = 'ITPC-1039'; render(); }],
+    ['Все требования подтверждены, приёмка завершена', () => { const r = byId('ITPC-1039'); r.reqs.forEach(x => { if (x.st !== 'ok') { x.st = 'ok'; x.first = true; } }); render(); }],
+    ['Модуль формирует акт сдачи-приёмки', () => { A.uatDone(); S.view = 'act'; S.actSel = 'ITPC-1039'; render(); }],
+    ['Менеджер передаёт полный комплект документации и кода', () => { S.role = 'manager'; const r = byId('ITPC-1039'); KIT.forEach(k => { r.kit[k[0]] = true; }); tick(r, 'Передан полный комплект: 5 из 5'); log('Менеджер', 'ITPC-1039: передан полный комплект документации и кода', true); render(); }],
+    ['Клиент подписывает акт и оценивает работу', () => { S.role = 'client'; A.sign(); S.csatPick = 5; render(); const t = $('#f-csat'); if (t) t.value = 'Интеграция работает, приёмка прошла по чек-листу'; }],
+    ['Оценка сохранена, решение ушло на сопровождение', () => { A.csat(); }],
+    ['Показатели качества пересчитаны: срок сдачи вышел на цель', () => { S.role = 'manager'; S.view = 'kpi'; render(); }],
+  ];
+  for (let i = 0; i < steps.length && tourOn; i++) {
+    $('#tourTxt').innerHTML = `<b>Шаг ${i + 1} из ${steps.length}</b>${esc(steps[i][0])}`;
+    await hold(i ? 2600 : 900); if (!tourOn) break;
+    if (i) S.now = new Date(S.now.getTime() + 6 * 60000);
+    steps[i][1](); renderTop(); window.scrollTo({ top: 0, behavior: 'smooth' });
+    await hold(3400);
+  }
+  if (tourOn) { $('#tourTxt').innerHTML = '<b>Готово</b>Сценарий пройден. Можно продолжить вручную или нажать «Сбросить»'; await sleep(4000); }
+  stopTour();
+}
+function stopTour() { tourOn = false; tourHold = false; const tp = $('#tourPause'); if (tp) tp.textContent = 'Пауза'; S.paused = false; $('#tour').hidden = true; renderTop(); }
+window.__demo = { get S() { return S; }, A, render, submitNew, setVal, paintField, paintSum, FIELDS };
+render();
+}
+</script>
+
+</body></html>
