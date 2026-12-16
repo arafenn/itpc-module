@@ -2,9 +2,11 @@
 // Хост (demo.js или app.js) даёт состояние и выполняет действия: H.act, H.create, H.kpi.
 import * as R from './rules.js';
 import * as P from './portal.js';
+import * as T from './team.js';
+import * as C from './chat.js';
 const { esc, fd, ft, fdt, pd, pl, pct, dur, lines, SLA, TYPES, PMS, ST, SHORT, KIT, FIELDS, LABELS, HINT, DAYS } = R;
 
-export let S; let H;
+export let S; export let H;
 export const $ = s => document.querySelector(s);
 export const byId = id => S.reqs.find(r => r.id === id);
 const mine = () => S.reqs.filter(r => S.role !== 'client' || r.client === S.client);
@@ -13,8 +15,8 @@ const minDue = () => R.minDue(S.now, S.cal);
 export const check = (f, v) => R.checkField(f, v === undefined ? S.draft : { ...S.draft, [f]: v }, S.now, S.cal);
 
 export function setState(s) { S = s; }
-export function log(who, txt, clientNote) {
-  S.log.unshift({ t: new Date(S.now), who, txt, fresh: true });
+export function log(who, txt, clientNote, inner) {
+  S.log.unshift({ t: new Date(S.now), who, txt, fresh: true, ...(inner ? { inner } : {}) });
   if (clientNote) S.notif++;
   renderLog(); renderTop();
 }
@@ -148,24 +150,26 @@ function filesHTML(r) {
   const up = H.canUpload && H.canUpload(r) ? ` <label class="btn fbtn" style="min-height:32px;padding:4px 10px;font-size:13px;margin-left:6px">Приложить файл<input type="file" class="vh" data-upload="${r.id}"${H.accept ? ` accept="${H.accept}"` : ''}></label>` : '';
   return list || up ? `<dt>Файлы</dt><dd>${list || '<span class="sub">нет</span>'}${up}</dd>` : '';
 }
+// Кнопка этапа работает, когда вся команда сдала работу.
+const step = (a, r, text) => { const w = R.openJobs(r).length; return `<button class="btn pri" data-a="${a}" data-v="${r.id}" ${w ? 'disabled' : ''}>${text}</button>${w ? `<p class="sub" style="margin-top:6px">${R.waitText(r)}</p>` : ''}`; };
 function cardHTML(r) {
   const okN = r.reqs.filter(x => x.st === 'ok').length, M = isM();
   let act = '';
   if (r.returned && !M) act = `<div class="alert warn"><b>Менеджер вернул заявку на уточнение</b>${esc(r.returned)}</div><div class="fld" id="w-add" style="margin-top:10px"><label for="f-add">Добавьте требования, по одному в строке</label><textarea id="f-add" style="min-height:90px">${esc(S.addBuf || '')}</textarea><p class="msg"></p></div><button class="btn pri" data-a="resend" data-v="${r.id}">Отправить повторно</button>`;
   else if (r.returned) act = `<div class="alert warn"><b>Ждём уточнения от клиента</b>${esc(r.returned)}</div>`;
   else if (r.stage === 0) act = M ? `<button class="btn pri" data-a="go" data-v="mod">Открыть модерацию</button>` : `<p class="sub">Заявка у менеджера ITPC на модерации.</p>`;
-  else if (r.stage === 1) act = M ? `<button class="btn pri" data-a="next" data-v="${r.id}">ТЗ согласовано с клиентом, начать разработку</button>` : `<p class="sub">Аналитик готовит ТЗ по ГОСТ 34.602-2020, клиент согласует чек-лист.</p>`;
-  else if (r.stage === 2) act = M ? `<button class="btn pri" data-a="sprint" data-v="${r.id}">Закрыть спринт ${r.sprint[0]} из ${r.sprint[1]} (демо клиенту проведено)</button>` : `<p class="sub">Идёт спринт ${r.sprint[0]} из ${r.sprint[1]}. В конце спринта команда показывает результат.</p>`;
-  else if (r.stage === 3) act = M ? `<button class="btn pri" data-a="ci" data-v="${r.id}" id="ciBtn">Запустить конвейер CI/CD</button>${r.ciLast ? `<div class="alert ${r.ciLast[0] ? 'err' : 'ok'}" style="margin-top:10px" id="ciRes"><b>Сборка #${r.ciN}: ${r.ciLast[0] ? `не прошли ${r.ciLast[0]} из ${r.ciLast[1]} тестов` : `${r.ciLast[1]} тестов без ошибок`}</b>${r.ciLast[0] ? 'Версия не уходит клиенту: задача возвращена разработчику' : 'Версия передана на приёмку'}</div>` : ''}` : `<p class="sub">Версия проходит автоматические тесты. Клиенту её покажут только после успешной сборки.</p>${r.ciLast && r.ciLast[0] ? `<div class="alert warn" style="margin-top:10px">Последняя сборка не прошла тесты, команда исправляет ошибки</div>` : ''}`;
+  else if (r.stage === 1) act = r.tz === 'sent' ? C.tzHTML(r) : M ? T.jobsHTML(r) + step('tzSend', r, r.tz === 'back' ? 'Отправить исправленное ТЗ' : 'Отправить ТЗ клиенту на согласование') : `<p class="sub">Команда готовит ТЗ. Когда оно будет готово, придёт вам на согласование.</p>`;
+  else if (r.stage === 2) act = M ? T.jobsHTML(r) + step('sprint', r, `Закрыть спринт ${r.sprint[0]} из ${r.sprint[1]}`) : `<p class="sub">Идёт спринт ${r.sprint[0]} из ${r.sprint[1]}. В конце спринта команда показывает результат.</p>`;
+  else if (r.stage === 3) act = M ? `${T.jobsHTML(r)}${step('ci', r, 'Запустить сборку и тесты')}${r.ciLast ? `<div class="alert ${r.ciLast[0] ? 'err' : 'ok'}" style="margin-top:10px" id="ciRes"><b>Сборка #${r.ciN}: ${r.ciLast[0] ? `не прошли ${r.ciLast[0]} из ${r.ciLast[1]} тестов` : `${r.ciLast[1]} тестов без ошибок`}</b>${r.ciLast[0] ? 'Версия не уходит клиенту: задача возвращена разработчику' : 'Версия передана на приёмку'}</div>` : ''}` : `<p class="sub">Версия проходит автоматические тесты. Клиенту её покажут только после успешной сборки.</p>${r.ciLast && r.ciLast[0] ? `<div class="alert warn" style="margin-top:10px">Последняя сборка не прошла тесты, команда исправляет ошибки</div>` : ''}`;
   else if (r.stage === 4) act = M ? `<p class="sub">Клиент проверяет требования: подтверждено ${okN} из ${r.reqs.length}.</p>` : `<button class="btn pri" data-a="goUat" data-v="${r.id}">Перейти к приёмке</button>`;
-  else if (r.stage === 5) act = `<button class="btn pri" data-a="goAct" data-v="${r.id}">Перейти к акту</button>`;
+  else if (r.stage === 5) act = (M ? T.jobsHTML(r) : '') + `<button class="btn pri" data-a="goAct" data-v="${r.id}">Перейти к акту</button>`;
   else act = `<div class="alert ok"><b>Решение сдано и на сопровождении</b>Оценка клиента: ${r.csat ?? 'нет'} из 5${r.csatNote ? '. «' + esc(r.csatNote) + '»' : ''}</div>`;
-  return `<div class="panel" id="card"><div class="hd"><div><p class="sub">${r.id}, ${esc(r.type.toLowerCase())}</p><h2 style="font-size:21px">${esc(r.title)}</h2></div>${stageChip(r)}</div>
+  return `<div class="panel" id="card"><div class="hd"><div><p class="sub">${r.id}, ${esc(r.type.toLowerCase())}</p><h2 style="font-size:21px">${esc(r.title)}</h2></div><div class="row">${stageChip(r)}<button class="btn chatb" data-a="goChat" data-v="${r.id}">${M ? 'Чат с клиентом' : 'Чат с менеджером'}${C.unreadOf(r.id) ? `<em>${C.unreadOf(r.id)}</em>` : ''}</button></div></div>
   ${routeHTML(r)}
   <dl class="kv" style="margin:16px 0"><dt>Клиент</dt><dd>${esc(r.client)}, ${esc(r.contact)}</dd><dt>Срок сдачи</dt><dd>${fd(pd(r.due))}</dd><dt>Руководитель проекта</dt><dd>${r.pm ? `<span class="pm">${P.face(r.pm)}${esc(r.pm)}</span>` : 'назначит менеджер'}</dd><dt>Требования</dt><dd>${r.reqs.length}, подтверждено при приёмке: ${okN}</dd>${filesHTML(r)}${r.jira && M ? `<dt>Jira</dt><dd>${esc(r.jira)}</dd>` : ''}</dl>
   ${slaHTML(r)}
   <div style="margin-top:14px">${act}</div>
-  <h3 style="margin:18px 0 6px">История заявки</h3><ul class="hist">${r.hist.slice().reverse().map(h => `<li><time>${fdt(h[0])}</time><span>${esc(h[1])}</span></li>`).join('')}</ul></div>`;
+  <h3 style="margin:18px 0 6px">История заявки</h3><ul class="hist">${r.hist.filter(h => M || !h[2]).reverse().map(h => `<li><time>${fdt(h[0])}</time><span>${esc(h[1])}</span></li>`).join('')}</ul></div>`;
 }
 // Менеджер один, поэтому он выбран сразу.
 const pmOf = m => m.pm || (PMS.length === 1 ? PMS[0] : '');
@@ -233,25 +237,26 @@ function vKpi() {
 // У клиента и менеджера свои вкладки модуля, суперадмин видит все.
 const TABS = {
   client: [['new', 'Новая заявка'], ['list', 'Мои заявки'], ['uat', 'Приёмка (UAT)'], ['act', 'Акт и оценка']],
-  manager: [['mod', 'Модерация'], ['list', 'Все заявки'], ['act', 'Передача и акт'], ['kpi', 'Показатели']],
-  admin: [['mod', 'Модерация'], ['list', 'Все заявки'], ['uat', 'Приёмка (UAT)'], ['act', 'Передача и акт'], ['kpi', 'Показатели']],
+  manager: [['mod', 'Модерация'], ['team', 'Команда'], ['list', 'Все заявки'], ['act', 'Передача и акт'], ['kpi', 'Показатели']],
+  admin: [['mod', 'Модерация'], ['team', 'Команда'], ['list', 'Все заявки'], ['uat', 'Приёмка (UAT)'], ['act', 'Передача и акт'], ['kpi', 'Показатели']],
 };
 const tabs = () => TABS[S.role];
-const cabinet = () => [...P.portalViews(S), ...(H.extraViews ? H.extraViews() : [])];
-const V = { new: vNew, list: vList, mod: vMod, uat: vUat, act: vAct, kpi: vKpi };
+const cabinet = () => [...P.portalViews(S), ['chat', 'Чат', C.vChat, C.afterChat], ...(H.extraViews ? H.extraViews() : [])];
+const V = { new: vNew, list: vList, mod: vMod, team: T.vTeam, uat: vUat, act: vAct, kpi: vKpi };
 export function renderTop() {
   const d = S.now, c = $('#clock'); if (c) c.textContent = H.clockText(d);
   document.querySelectorAll('[data-a=role]').forEach(b => b.setAttribute('aria-pressed', S.role === b.dataset.v));
   const b = $('#bellN'); if (b) { b.hidden = !S.notif || S.role !== 'client'; b.textContent = S.notif; }
   const bell = $('#bell'); if (bell) bell.hidden = S.role !== 'client';
   const p = $('#pause'); if (p) p.textContent = S.paused ? 'Пуск' : 'Пауза';
-  const L = mine(), cnt = { list: L.filter(r => r.stage < 6).length, mod: S.reqs.filter(r => r.stage === 0 && !r.returned).length, uat: L.filter(r => r.stage === 4).length, act: L.filter(r => r.stage === 5).length };
+  const L = mine(), cnt = { list: L.filter(r => r.stage < 6).length, mod: S.reqs.filter(r => r.stage === 0 && !r.returned).length, uat: L.filter(r => r.stage === 4).length, act: L.filter(r => r.stage === 5).length, chat: C.unreadAll(), team: S.reqs.reduce((n, r) => n + T.jobsOf(r).filter(j => j.st !== 'done').length, 0) };
   const link = ([k, t]) => `<button data-a="go" data-v="${k}" ${S.view === k ? 'aria-current="page"' : ''}><span>${t}</span>${cnt[k] ? `<em>${cnt[k]}</em>` : ''}</button>`;
   $('#nav').innerHTML = `<p class="sidecap">Личный кабинет</p>${cabinet().map(link).join('')}<p class="sidecap mod">Модуль сдачи IT-решений</p>${tabs().map(link).join('')}`;
 }
+export const refreshChat = () => C.refresh();
 export function renderLog() {
   // Клиент не видит события по заявкам других компаний.
-  const own = e => S.role !== 'client' || !(e.txt.match(/ITPC-\d+/g) || []).some(id => { const r = byId(id); return r && r.client !== S.client; });
+  const own = e => S.role !== 'client' || !e.inner && !(e.txt.match(/ITPC-\d+/g) || []).some(id => { const r = byId(id); return r && r.client !== S.client; });
   const L = S.log.filter(own), k = S.logN ?? L.length; $('#logN').textContent = k + ' ' + pl(k, 'событие', 'события', 'событий');
   $('#log').innerHTML = L.slice(0, 40).map(e => `<li class="${e.fresh ? 'fresh' : ''}"><time>${ft(e.t)}</time><span><span class="who">${esc(e.who)}</span>${esc(e.txt)}</span></li>`).join('');
   S.log.forEach(e => { e.fresh = false; });
@@ -273,7 +278,7 @@ export const clockText = (label, d) => `${label}: ${DAYS[d.getDay()]} ${fd(d)}, 
 
 // ---------- действия ----------
 // Результат действия: { err, field } или { toast }. В демо он приходит сразу, в рабочей версии через сервер.
-function run(name, id, p, after) {
+export function run(name, id, p, after) {
   return then(H.act(name, id, p), res => {
     if (!res || res.err) { if (res && res.err) toast(res.err); render(); return null; }
     if (after) after(res);
@@ -301,7 +306,6 @@ export const A = {
     return run('resend', v, { add }, () => { S.addBuf = ''; });
   },
   pm: (v, b) => { (S.mod[v] = S.mod[v] || {}).pm = b.dataset.p; render(); },
-  next: v => run('next', v),
   sprint: v => run('sprint', v),
   ci: v => run('ci', v),
   mark: (v, b) => { const s = b && b.dataset ? b.dataset.s : b; return run('mark', S.uatSel, { i: +v, s }, () => { if (s === 'rem') setTimeout(() => { const i = document.querySelector(`[data-note="${v}"]`); if (i) i.focus(); }); }); },
@@ -317,6 +321,8 @@ export const A = {
   },
   kit: (key, on) => run('kit', S.actSel, { key, on }),
 };
+
+Object.assign(A, T.actions, C.actions);
 
 export function init(host, state) {
   H = host; S = state;

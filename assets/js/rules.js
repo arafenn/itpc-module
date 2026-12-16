@@ -32,6 +32,36 @@ export const ST = [
 export const SHORT = ['Модерация', 'ТЗ', 'Разработка', 'Тесты', 'Приёмка', 'Акт', 'Поддержка'];
 export const KIT = [['user', 'Руководство пользователя'], ['admin', 'Руководство администратора'], ['code', 'Исходный код в GitLab, тег версии v1.0'], ['deploy', 'Инструкция по развёртыванию'], ['uat', 'Протокол приёмочных испытаний']];
 
+// ---------- команда менеджера ----------
+// Задачи выдаются сами при переходе на этап. Этап закрывается, когда все сдали работу.
+export const CREW = { analyst: 'Аналитик', designer: 'Дизайнер', dev: 'Разработчик', qa: 'Тестировщик', ops: 'DevOps-инженер', writer: 'Технический писатель' };
+export const KIT_WHO = { user: 'writer', admin: 'writer', code: 'dev', deploy: 'ops', uat: 'qa' };
+const screens = r => r.type === 'Новое решение' || r.type === 'Доработка';
+const PLAN = [ // этап, спринт, кто, задача, что сдаёт
+  [1, 0, 'analyst', () => 'Написать ТЗ и чек-лист', r => `ТЗ по ГОСТ 34.602-2020, в чек-листе ${r.reqs.length} ${pl(r.reqs.length, 'пункт', 'пункта', 'пунктов')}`],
+  [1, 0, 'designer', () => 'Нарисовать макеты экранов', () => 'Макеты главных экранов готовы', screens],
+  [2, 1, 'dev', () => 'Сделать первую часть требований', () => 'Первая часть работает, код в GitLab'],
+  [2, 1, 'ops', () => 'Подготовить стенд для показа', () => 'Тестовый стенд запущен'],
+  [2, 2, 'dev', () => 'Сделать остальные требования', r => `Готовы все требования: ${r.reqs.length} из ${r.reqs.length}`],
+  [2, 2, 'designer', () => 'Сверить экраны с макетами', () => 'Экраны совпадают с макетами', screens],
+  [3, 0, 'qa', r => (r.rework ? 'Проверить исправления' : 'Подготовить тесты по чек-листу'), r => (r.rework ? 'Замечания клиента исправлены' : 'Тесты готовы, можно запускать сборку')],
+];
+const addJob = (r, now, who, t, hint, own) => { r.jobs.push({ id: r.jobs.length + 1, who, t, hint, s: r.stage, sp: r.stage === 2 ? r.sprint[0] : 0, st: 'work', res: '', at: wall(new Date(now)), done: null, ...(own ? { own: 1 } : {}) }); };
+function issueJobs(r, now) {
+  PLAN.filter(p => p[0] === r.stage && (r.stage !== 2 || p[1] === r.sprint[0]) && (!p[5] || p[5](r))).forEach(p => addJob(r, now, p[2], p[3](r), p[4](r)));
+}
+// Заявки, созданные до появления команды, получают задачи текущего этапа.
+export function fillJobs(r, now) {
+  if (r.jobs) return r;
+  r.jobs = []; r.tz = r.stage > 1 ? 'ok' : '';
+  if (r.stage >= 1 && r.stage <= 3) issueJobs(r, now);
+  return r;
+}
+export const isNowJob = (r, j) => j.s === r.stage && j.sp === (r.stage === 2 ? r.sprint[0] : 0);
+export const openJobs = r => (r.jobs || []).filter(j => isNowJob(r, j) && j.st !== 'done');
+export const waitText = r => 'Ещё не сдали работу: ' + [...new Set(openJobs(r).map(j => CREW[j.who].replace(/^[А-Я](?=[а-я])/, c => c.toLowerCase())))].join(', ');
+const notReady = r => (openJobs(r).length ? fail(waitText(r)) : null);
+
 // ---------- рабочий календарь ----------
 export function calendar(holidays = DEFAULT_HOLIDAYS) {
   const H = new Set(holidays);
@@ -77,7 +107,7 @@ export const mk = (list, ok = 0) => list.map((t, i) => ({ t, st: i < ok ? 'ok' :
 
 export function createRequest(d, { id, now, cal, client }) {
   const prio = SLA[d.prio] ? d.prio : 'Средний';
-  const r = { id, title: d.title.trim(), client, type: d.type, prio, due: ymd(pru(d.due)), created: new Date(now), stage: 0, pm: '', contact: d.contact.trim(), email: d.email.trim(), phone: String(d.phone).trim(), attach: d.attach || '', rework: 0, kit: {}, csat: null, csatNote: '', sprint: [1, 2], ci: [[0, 120]], ciN: 10, reqs: mk(lines(d.reqs)), hist: [] };
+  const r = { id, title: d.title.trim(), client, type: d.type, prio, due: ymd(pru(d.due)), created: new Date(now), stage: 0, pm: '', contact: d.contact.trim(), email: d.email.trim(), phone: String(d.phone).trim(), attach: d.attach || '', rework: 0, kit: {}, csat: null, csatNote: '', sprint: [1, 2], ci: [[0, 120]], ciN: 10, reqs: mk(lines(d.reqs)), jobs: [], tz: '', hist: [] };
   r.sla = { due: cal.addWH(r.created, SLA[r.prio]), met: null };
   r.hist.push([new Date(now), 'Заявка создана клиентом, чек-лист приёмки собран из ' + r.reqs.length + ' требований']);
   return r;
@@ -122,7 +152,7 @@ export const ACTIONS = {
     const pm = p.pm || (PMS.length === 1 ? PMS[0] : '');
     if (!PMS.includes(pm)) return fail('Выберите руководителя проекта', 'pm');
     const cm = String(p.cm || '').trim();
-    r.pm = pm; r.stage = 1; r.sla.met = c.cal.workMin(c.now, r.sla.due) >= 0;
+    r.pm = pm; r.stage = 1; r.tz = ''; r.sla.met = c.cal.workMin(c.now, r.sla.due) >= 0; issueJobs(r, c.now);
     return { hist: [`Модерация пройдена, назначен РП ${r.pm}${cm ? '. Комментарий: ' + cm : ''}`], log: [{ who: 'Менеджер', txt: `${r.id} принята в работу, назначен РП ${r.pm}. SLA первого ответа ${r.sla.met ? 'выполнен' : 'нарушен'}`, notify: true }], toast: `${r.id} принята в работу` };
   } },
   ret: { roles: MGR, run(r, p, c) {
@@ -139,24 +169,65 @@ export const ACTIONS = {
     r.reqs.push(...mk(L)); r.returned = null; r.sla = { due: c.cal.addWH(c.now, SLA[r.prio]), met: null }; r.breachLogged = false;
     return { hist: [`Клиент дополнил заявку: +${L.length} требований, повторная модерация`], log: [{ who: 'Клиент', txt: `${r.id} дополнена и снова на модерации` }] };
   } },
-  next: { roles: MGR, run(r) {
-    const e = need(r, 1); if (e) return e;
-    r.stage = 2;
-    return { hist: ['ТЗ и чек-лист согласованы с клиентом, начата разработка'], log: [{ who: 'Менеджер', txt: `${r.id}: ТЗ согласовано, спринт 1 начат`, notify: true }] };
+  // Работа подчинённых: сдал, вернули на доработку, новая задача. Клиент эти записи журнала не видит (inner).
+  jobDone: { roles: MGR, run(r, p, c) {
+    const j = r.jobs.find(x => x.id === +p.id);
+    if (!j || !isNowJob(r, j) || j.st !== 'work') return fail('Эта задача уже закрыта');
+    j.res = (String(p.res || '').trim() || j.hint || 'Готово').slice(0, 500); j.st = 'done'; j.done = wall(new Date(c.now));
+    return { inner: true, hist: [`${CREW[j.who]}: ${j.t}. Сделано: ${j.res}`], log: [{ who: 'Менеджер', txt: `${r.id}: ${CREW[j.who]} сдал работу «${j.t}»`, inner: true }], toast: `${CREW[j.who]} сдал работу` };
   } },
-  sprint: { roles: MGR, run(r) {
-    const e = need(r, 2); if (e) return e;
+  jobBack: { roles: MGR, run(r, p) {
+    const j = r.jobs.find(x => x.id === +p.id), note = String(p.note || '').trim().slice(0, 500);
+    if (!j || !isNowJob(r, j) || j.st !== 'done') return fail('Этап уже закрыт, вернуть работу нельзя');
+    if (r.stage === 1 && r.tz === 'sent') return fail('ТЗ уже у клиента, дождитесь ответа');
+    if (note.length < 5) return fail('Напишите, что исправить, от 5 символов');
+    j.st = 'work'; j.note = note; j.done = null; j.back = (j.back || 0) + 1;
+    return { hist: [], log: [{ who: 'Менеджер', txt: `${r.id}: работа «${j.t}» возвращена (${CREW[j.who]}): ${note}`, inner: true }], toast: 'Работа возвращена' };
+  } },
+  jobAdd: { roles: MGR, run(r, p, c) {
+    const t = String(p.t || '').trim().slice(0, 200), who = String(p.who || '');
+    if (r.stage < 1 || r.stage > 3) return fail('Задачу можно дать на этапах ТЗ, разработки и тестов');
+    if (r.stage === 1 && r.tz === 'sent') return fail('ТЗ уже у клиента, дождитесь ответа');
+    if (!Object.prototype.hasOwnProperty.call(CREW, who)) return fail('Выберите, кому дать задачу');
+    if (t.length < 5) return fail('Напишите задачу, от 5 символов');
+    addJob(r, c.now, who, t, 'Готово', true);
+    return { hist: [], log: [{ who: 'Менеджер', txt: `${r.id}: новая задача «${t}» (${CREW[who]})`, inner: true }], toast: 'Задача выдана: ' + CREW[who] };
+  } },
+  // Согласование ТЗ: менеджер отправляет, клиент соглашается или пишет замечания. Всё видно в чате заявки.
+  tzSend: { roles: MGR, run(r) {
+    const e = need(r, 1) || notReady(r); if (e) return e;
+    if (r.tz === 'sent') return fail('ТЗ уже у клиента, ждём ответа');
+    r.tz = 'sent';
+    return { hist: ['ТЗ и чек-лист отправлены клиенту на согласование'], log: [{ who: 'Менеджер', txt: `${r.id}: ТЗ отправлено клиенту на согласование`, notify: true }], chat: [{ kind: 'tz', txt: 'ТЗ и чек-лист на согласование' }], toast: 'ТЗ отправлено клиенту в чат' };
+  } },
+  tzOk: { roles: CLI, run(r, p, c) {
+    const e = need(r, 1); if (e) return e;
+    if (r.tz !== 'sent') return fail('Менеджер ещё не отправил ТЗ');
+    r.tz = 'ok'; r.stage = 2; issueJobs(r, c.now);
+    return { hist: ['Клиент согласовал ТЗ и чек-лист, начата разработка'], log: [{ who: 'Клиент', txt: `${r.id}: ТЗ согласовано, спринт 1 начат` }], chat: [{ kind: 'sys', txt: 'ТЗ согласовано, начинаем разработку' }], toast: 'ТЗ согласовано' };
+  } },
+  tzBack: { roles: CLI, run(r, p, c) {
+    const e = need(r, 1); if (e) return e;
+    const note = String(p.note || '').trim().slice(0, 500);
+    if (r.tz !== 'sent') return fail('Менеджер ещё не отправил ТЗ');
+    if (note.length < 5) return fail('Напишите, что поправить в ТЗ, от 5 символов', 'tz');
+    r.tz = 'back'; addJob(r, c.now, 'analyst', 'Поправить ТЗ: ' + note, 'ТЗ исправлено по замечаниям клиента');
+    return { hist: ['Замечания клиента к ТЗ: ' + note], log: [{ who: 'Клиент', txt: `${r.id}: есть замечания к ТЗ` }], chat: [{ kind: 'msg', txt: 'Замечания к ТЗ: ' + note }], toast: 'Замечания отправлены менеджеру' };
+  } },
+  sprint: { roles: MGR, run(r, p, c) {
+    const e = need(r, 2) || notReady(r); if (e) return e;
     const hist = [`Спринт ${r.sprint[0]} закрыт, демо клиенту проведено`];
-    if (r.sprint[0] >= r.sprint[1]) { r.stage = 3; return { hist, log: [{ who: 'Менеджер', txt: `${r.id}: последний спринт закрыт, версия передана на тестирование`, notify: true }] }; }
-    r.sprint[0]++;
+    if (r.sprint[0] >= r.sprint[1]) { r.stage = 3; issueJobs(r, c.now); return { hist, log: [{ who: 'Менеджер', txt: `${r.id}: последний спринт закрыт, версия передана на тестирование`, notify: true }] }; }
+    r.sprint[0]++; issueJobs(r, c.now);
     return { hist, log: [{ who: 'Менеджер', txt: `${r.id}: спринт закрыт, начат спринт ${r.sprint[0]}` }] };
   } },
   // Результат сборки приходит из адаптера CI. Без результата работает имитация: берётся следующий из очереди заявки.
-  ci: { roles: [...MGR, 'system'], run(r, p) {
-    const e = need(r, 3, 'Сборку можно запустить только на этапе тестирования'); if (e) return e;
+  ci: { roles: [...MGR, 'system'], run(r, p, c) {
+    const e = need(r, 3, 'Сборку можно запустить только на этапе тестирования') || (c.role === 'system' ? null : notReady(r)); if (e) return e;
     let res = p.result;
     if (res) { res = [Math.max(0, parseInt(res[0], 10) || 0), Math.max(1, parseInt(res[1], 10) || 1)]; } else res = r.ci.length ? r.ci.shift() : [0, 120];
     r.ciN = p.build ? parseInt(p.build, 10) || r.ciN + 1 : r.ciN + 1; r.ciLast = res;
+    if (res[0]) addJob(r, c.now, 'dev', `Исправить ошибки сборки #${r.ciN}: ${res[0]} ${pl(res[0], 'тест', 'теста', 'тестов')}`, 'Ошибки исправлены, тесты проходят');
     if (res[0]) return { hist: [`Сборка #${r.ciN}: не прошли ${res[0]} из ${res[1]} тестов, возврат разработчику`], log: [{ who: 'GitLab CI/CD', txt: `${r.id}: сборка #${r.ciN} не прошла, ${res[0]} из ${res[1]} тестов с ошибками. Клиенту версия не уходит` }] };
     r.stage = 4;
     return { hist: [`Сборка #${r.ciN} прошла: ${res[1]} тестов без ошибок, передано на приёмку (UAT)`], log: [{ who: 'GitLab CI/CD', txt: `${r.id}: сборка #${r.ciN} прошла, ${res[1]} тестов. Клиент приглашён на приёмку`, notify: true }] };
@@ -175,7 +246,7 @@ export const ACTIONS = {
     r.stage = 5;
     return { hist: [`Приёмка завершена: ${n} из ${n} требований подтверждены`], log: [{ who: 'Клиент', txt: `${r.id}: приёмка завершена, формируется акт сдачи-приёмки` }], toast: 'Приёмка завершена, акт сформирован' };
   } },
-  uatBack: { roles: CLI, run(r, p) {
+  uatBack: { roles: CLI, run(r, p, c) {
     const e = need(r, 4); if (e) return e;
     const notes = p.notes || {};
     r.reqs.forEach((x, i) => { if (x.st === 'rem' && notes[i] !== undefined) x.note = String(notes[i]); });
@@ -183,6 +254,7 @@ export const ACTIONS = {
     if (!rem.length) return fail('Нет замечаний: отметьте требования с замечанием');
     if (!rem.every(x => x.note.trim().length >= 5)) return fail('Опишите каждое замечание, от 5 символов');
     r.stage = 2; r.rework++; r.sprint = [1, 1]; r.ci = [[0, 140]]; rem.forEach(x => { x.st = 'wait'; });
+    addJob(r, c.now, 'dev', 'Исправить замечания клиента: ' + rem.map(x => x.note.trim()).join('; '), 'Замечания исправлены');
     return { hist: [`Замечаний ${rem.length}: ${rem.map(x => x.note.trim()).join('; ')}. Возврат в разработку`], log: [{ who: 'Клиент', txt: `${r.id}: ${rem.length} замечаний по приёмке, заявка вернулась в разработку` }], toast: 'Замечания отправлены команде' };
   } },
   kit: { roles: MGR, run(r, p) {
@@ -223,9 +295,10 @@ export function perform(name, r, p, c) {
   if (!a) return fail('Неизвестное действие');
   if (!r) return fail('Заявка не найдена');
   if (!a.roles.includes(c.role)) return fail('Это действие недоступно для вашей роли');
+  fillJobs(r, c.now);
   const res = a.run(r, p || {}, c);
   if (res.err) return res;
-  res.hist.forEach(t => r.hist.push([new Date(c.now), t]));
+  res.hist.forEach(t => r.hist.push([new Date(c.now), t, ...(res.inner ? [1] : [])])); // с пометкой видит только команда
   return res;
 }
 

@@ -1,6 +1,8 @@
 // Разделы личного кабинета вокруг модуля: главная, услуги, документы.
 // Общие для /portal (данные в браузере) и /app (данные с сервера).
-import { esc, fd, pd, pl, ST, KIT, TEAM } from './rules.js';
+import { esc, fd, pd, pl, ST, KIT, TEAM, openJobs } from './rules.js';
+import { strip, badge, whoBusy } from './team.js';
+import { unreadOf } from './chat.js';
 
 // Значок человека: у каждого свой цвет.
 const FACES = [TEAM.admin, TEAM.manager, TEAM.client];
@@ -26,8 +28,13 @@ export function portalViews(S) {
 
   // Что сейчас ждёт именно этого пользователя.
   const todo = reqs.flatMap(r => {
+    const ask = unreadOf(r.id) ? [[r, 'Открыть чат', 'goChat', r.id]] : [], own = steps(r);
+    return own.length && own[0][2] === 'goChat' ? own : [...own, ...ask];
+  });
+  function steps(r) {
     if (client) {
       if (r.returned) return [[r, 'Уточнить заявку', 'open', r.id]];
+      if (r.stage === 1 && r.tz === 'sent') return [[r, 'Согласовать ТЗ', 'goChat', r.id]];
       if (r.stage === 4) return [[r, 'Принять работу', 'goUat', r.id]];
       if (r.stage === 5 && KIT.every(k => r.kit[k[0]])) return [[r, 'Подписать акт', 'goAct', r.id]];
       return [];
@@ -35,13 +42,14 @@ export function portalViews(S) {
     if (S.role === 'admin') return []; // суперадмин видит всё на доске, ход всегда за клиентом или менеджером
     if (r.stage === 0 && !r.returned) return [[r, 'Проверить заявку', 'go', 'mod']];
     if (r.stage === 5 && !KIT.every(k => r.kit[k[0]])) return [[r, 'Передать документы', 'goAct', r.id]];
+    if (r.stage >= 1 && r.stage <= 3 && r.tz !== 'sent' && !openJobs(r).length) return [[r, ['', 'Отправить ТЗ клиенту', 'Закрыть спринт', 'Запустить тесты'][r.stage], 'open', r.id]];
     return [];
-  });
+  }
   const active = reqs.filter(r => r.stage < 6);
 
-  const card = (r, who) => `<button data-a="open" data-v="${r.id}"><span class="ttl"><b>${esc(r.title)}</b><span class="chip ${r.returned ? 'warn' : r.stage === 6 ? 'ok' : 'acc'}">${r.returned ? 'нужно уточнение' : r.stage === 6 ? 'Сдано' : ST[r.stage][0]}</span></span><span class="steps" aria-hidden="true">${ST.map((_, i) => `<i class="${i < r.stage || r.stage === 6 ? 'd' : i === r.stage ? 'n' : ''}"></i>`).join('')}</span><small>срок ${fd(pd(r.due))}</small>${who && r.pm ? `<span class="pm">${face(r.pm)}${esc(r.pm)}</span>` : ''}</button>`;
+  const card = (r, who) => `<button data-a="open" data-v="${r.id}"><span class="ttl"><b>${esc(r.title)}</b><span class="chip ${r.returned ? 'warn' : r.stage === 6 ? 'ok' : 'acc'}">${r.returned ? 'нужно уточнение' : r.stage === 6 ? 'Сдано' : ST[r.stage][0]}</span></span><span class="steps" aria-hidden="true">${ST.map((_, i) => `<i class="${i < r.stage || r.stage === 6 ? 'd' : i === r.stage ? 'n' : ''}"></i>`).join('')}</span><small>срок ${fd(pd(r.due))}</small>${!client && whoBusy(r).length ? `<span class="busy">${whoBusy(r).map(w => badge(w, 'on')).join('')}</span>` : ''}${who && r.pm ? `<span class="pm">${face(r.pm)}${esc(r.pm)}</span>` : ''}</button>`;
   // Доска: за кем сейчас ход по каждой заявке.
-  const turn = r => (r.stage === 6 ? 'done' : r.returned || r.stage === 4 || (r.stage === 5 && KIT.every(k => r.kit[k[0]])) ? 'client' : 'manager');
+  const turn = r => (r.stage === 6 ? 'done' : r.returned || r.stage === 4 || (r.stage === 1 && r.tz === 'sent') || (r.stage === 5 && KIT.every(k => r.kit[k[0]])) ? 'client' : 'manager');
   const board = () => `<div class="panel"><h3>Чей сейчас ход</h3><div class="board">${[['client', TEAM.client, 'клиент'], ['manager', TEAM.manager, 'менеджер'], ['done', 'Сдано', '']].map(([k, name, role]) => { const own = reqs.filter(r => turn(r) === k), n = `${own.length} ${pl(own.length, 'заявка', 'заявки', 'заявок')}`; return `<section><div class="pmh">${k === 'done' ? '<span class="ava dn" aria-hidden="true">✓</span>' : face(name)}<span><b>${name}</b><small>${role ? role + ', ' : ''}${n}</small></span></div><div class="prog one">${own.map(r => card(r)).join('')}</div></section>`; }).join('')}</div></div>`;
 
   const home = () => `<div class="stack">
@@ -52,7 +60,7 @@ export function portalViews(S) {
       <button class="tile" data-a="go" data-v="docs"><b>${docsOf().length}</b><span>${pl(docsOf().length, 'документ', 'документа', 'документов')}</span></button>
     </div>
     ${todo.length ? `<div class="panel"><h3>Ждёт вас</h3><ul class="todo">${todo.map(([r, t, a, v]) => `<li><span><b>${esc(r.title)}</b><small>${r.id}${client ? '' : ', ' + esc(r.client)}</small></span><button class="btn pri" data-a="${a}" data-v="${v}">${t}</button></li>`).join('')}</ul></div>` : ''}
-    ${client ? `<div class="panel"><h3>В работе</h3><div class="prog">${active.map(r => card(r, true)).join('') || '<p class="sub">Пока нет заявок</p>'}</div></div>` : board()}
+    ${client ? `<div class="panel"><h3>В работе</h3><div class="prog">${active.map(r => card(r, true)).join('') || '<p class="sub">Пока нет заявок</p>'}</div></div>` : board() + strip()}
   </div>`;
 
   const services = () => `<div class="stack"><div class="hd"><h2>${client ? 'Мои услуги' : 'Услуги клиентов'}</h2></div>

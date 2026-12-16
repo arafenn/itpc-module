@@ -7,23 +7,27 @@ const { $ } = U;
 const cal = R.calendar(R.DEFAULT_HOLIDAYS);
 const fresh = () => ({
   now: DEMO_START(), cal, role: 'client', client: DEMO_CLIENT, view: 'home', sel: null, uatSel: null, actSel: null, csatFor: null, csatPick: 0, paused: false,
-  notif: 0, tried: false, touched: {}, made: null, draft: R.emptyDraft(), mod: {}, ...emptyData(),
+  notif: 0, tried: false, touched: {}, made: null, draft: R.emptyDraft(), mod: {}, chat: [], readTo: {}, ...emptyData(),
 });
 
 // ---------- сохранение в браузере ----------
-const KEY = 'itpc-portal', KEEP = ['now', 'role', 'view', 'sel', 'uatSel', 'actSel', 'csatFor', 'notif', 'draft', 'mod', 'reqs', 'log', 'seq'];
+const KEY = 'itpc-portal', KEEP = ['now', 'role', 'view', 'sel', 'uatSel', 'actSel', 'csatFor', 'notif', 'draft', 'mod', 'reqs', 'log', 'seq', 'chat', 'readTo'];
 const pack = v => (v instanceof Date ? { $d: v.getTime() } : Array.isArray(v) ? v.map(pack) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, pack(x)])) : v);
 const unpack = v => (Array.isArray(v) ? v.map(unpack) : v && typeof v === 'object' ? ('$d' in v ? new Date(v.$d) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, unpack(x)]))) : v);
 let tourOn = false, tourHold = false, tourRun = 0, mine = null;
 function save() {
   if (tourOn) return;
-  try { localStorage.setItem(KEY, JSON.stringify(pack(Object.fromEntries(KEEP.map(k => [k, S[k]]))))); } catch { /* хранилище недоступно: работаем без сохранения */ }
+  const put = x => localStorage.setItem(KEY, JSON.stringify(pack(Object.fromEntries(KEEP.map(k => [k, x[k]])))));
+  try { put(S); } catch { // место кончилось: сохраняем всё, кроме содержимого вложений
+    try { put({ ...S, chat: S.chat.map(m => (m.f ? { ...m, f: undefined, txt: 'Вложение не сохранилось: в браузере кончилось место' } : m)) }); } catch { /* хранилище недоступно: работаем без сохранения */ }
+  }
 }
 function restore() {
-  try { const v = JSON.parse(localStorage.getItem(KEY)); return v && Array.isArray(v.reqs) ? { ...fresh(), ...unpack(v) } : fresh(); } catch { return fresh(); }
+  try { const v = JSON.parse(localStorage.getItem(KEY)); if (!v || !Array.isArray(v.reqs)) return fresh(); const x = { ...fresh(), ...unpack(v) }; x.reqs.forEach(r => R.fillJobs(r, x.now)); return x; } catch { return fresh(); }
 }
 let S = restore();
 const ctx = () => ({ now: S.now, cal: S.cal, role: S.role });
+const say = (r, m) => { S.chat.push({ id: (S.chat.length ? S.chat[S.chat.length - 1].id : 0) + 1, r, kind: 'msg', role: S.role, name: R.TEAM[S.role], t: new Date(S.now), txt: '', ...m }); };
 
 let sure = null; // «Сбросить» удаляет свои заявки, поэтому срабатывает со второго нажатия
 const H = {
@@ -34,7 +38,8 @@ const H = {
     const r = U.byId(id);
     const res = R.perform(name, r, p, ctx());
     if (res.err) return res;
-    res.log.forEach(e => U.log(e.who, e.txt, e.notify && r.client === S.client));
+    res.log.forEach(e => U.log(e.who, e.txt, e.notify && r.client === S.client, e.inner));
+    (res.chat || []).forEach(m => say(id, m));
     return res;
   },
   create(d, bad) {
@@ -45,6 +50,16 @@ const H = {
     S.reqs.push(r);
     U.log('Клиент', R.createdLog(r, S.client).txt);
     return { id };
+  },
+  photoMax: 900,
+  fileUrl: f => f.url,
+  unread: id => { const last = (S.readTo[S.role] || {})[id] || 0; return S.chat.filter(m => m.r === id && m.id > last && m.role !== S.role).length; },
+  chatRead(id) { const L = S.chat.filter(m => m.r === id); (S.readTo[S.role] || (S.readTo[S.role] = {}))[id] = L.length ? L[L.length - 1].id : 0; },
+  chatSend(id, txt) { say(id, { txt }); return {}; },
+  async chatFile(id, blob, o) {
+    if (blob.size > 2 * 1048576) return { err: 'В демо можно приложить файл до 2 МБ' };
+    const url = await new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(blob); });
+    say(id, { f: { kind: o.kind, name: o.name, dur: o.dur, url } }); return {};
   },
   actions: {
     role: v => { S.role = v; U.render(); },
@@ -71,7 +86,7 @@ setInterval(() => {
 setInterval(save, 2000);
 addEventListener('pagehide', save);
 
-// ---------- демо-сценарий: 16 шагов на отдельной заявке ----------
+// ---------- демо-сценарий на отдельной заявке ----------
 // Свои заявки на это время откладываются и возвращаются после закрытия сценария.
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const { setVal } = U;
@@ -84,6 +99,7 @@ async function runTour() {
   $('#tour').hidden = false; $('#tourPause').hidden = false; $('#tourStop').textContent = 'Остановить';
   let id = null;
   const act = (role, view) => { S.role = role; S.view = view; };
+  const crew = x => R.openJobs(U.byId(x)).forEach(j => H.act('jobDone', x, { id: j.id }));
   const steps = [
     ['Клиент открывает форму новой заявки', () => { act('client', 'new'); U.render(); }],
     ['Клиент вводит данные, часть из них с ошибками', () => { setVal('contact', 'Арсений'); setVal('email', 'arseniy.kaspiy-log.kz'); setVal('phone', '+7 701 555'); setVal('type', 'Интеграция'); setVal('title', 'Выгрузка накладных в 1С'); setVal('reqs', 'Накладные выгружаются в 1С автоматически\nОшибки'); setVal('due', R.fd(S.cal.addWork(S.now, 4))); }],
@@ -92,9 +108,13 @@ async function runTour() {
     ['Заявка отправлена: модуль присвоил номер, собрал чек-лист и запустил таймер SLA', () => { id = U.submitNew(); }],
     ['Менеджер ITPC видит заявку в очереди на модерации', () => { act('manager', 'mod'); S.mod[id] = { pm: 'Антоний', cm: '' }; U.render(); }],
     ['Заявка прошла проверку, менеджер принимает её в работу', () => { U.A.accept(id); S.view = 'list'; S.sel = id; U.render(); }],
-    ['ТЗ согласовано с клиентом, команда закрывает спринты разработки', () => { U.A.next(id); U.A.sprint(id); U.A.sprint(id); }],
+    ['Команда работает: аналитик сдал ТЗ, дизайнер сдал макеты', () => { act('manager', 'team'); crew(id); U.render(); }],
+    ['Менеджер отправляет ТЗ клиенту в чат на согласование', () => { U.A.tzSend(id); }],
+    ['Клиент пишет менеджеру и согласует ТЗ', () => { act('client', 'chat'); S.chatSel = id; say(id, { txt: 'Всё верно, можно начинать' }); U.A.tzOk(id); }],
+    ['Разработчик и DevOps сдают работу, менеджер закрывает спринты', () => { act('manager', 'list'); crew(id); U.A.sprint(id); crew(id); U.A.sprint(id); }],
+    ['Тестировщик подготовил тесты по чек-листу', () => { crew(id); U.render(); }],
     ['Конвейер CI/CD проверяет версию: тесты не прошли, клиенту она не уходит', () => { U.A.ci(id); }],
-    ['Ошибки исправлены, повторная сборка проходит, клиента зовут на приёмку', () => { U.A.ci(id); }],
+    ['Разработчик исправил ошибки, повторная сборка проходит, клиента зовут на приёмку', () => { crew(id); U.A.ci(id); }],
     ['Клиент проверяет каждое требование по чек-листу', () => { act('client', 'uat'); S.uatSel = id; U.render(); }],
     ['Все требования подтверждены', () => { U.byId(id).reqs.forEach((x, i) => R.perform('mark', U.byId(id), { i, s: 'ok' }, ctx())); U.render(); }],
     ['Приёмка завершена, модуль формирует акт', () => { U.A.uatDone(); S.view = 'act'; S.actSel = id; U.render(); }],
