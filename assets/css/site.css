@@ -120,3 +120,4 @@ a.tbtn{text-decoration:none;display:inline-flex;align-items:center}
 .prog.one{grid-template-columns:minmax(0,1fr)}
 .board .ttl{flex-direction:column;gap:6px}
 @media(max-width:760px){.board{grid-template-columns:minmax(0,1fr)}}
+.who4{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:16px}

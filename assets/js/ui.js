@@ -151,7 +151,7 @@ function filesHTML(r) {
 function cardHTML(r) {
   const okN = r.reqs.filter(x => x.st === 'ok').length, M = isM();
   let act = '';
-  if (r.returned && !M) act = `<div class="alert warn"><b>Менеджер вернул заявку на уточнение</b>${esc(r.returned)}</div><div class="fld" id="w-add" style="margin-top:10px"><label for="f-add">Добавьте требования, по одному в строке</label><textarea id="f-add" style="min-height:90px"></textarea><p class="msg"></p></div><button class="btn pri" data-a="resend" data-v="${r.id}">Отправить повторно</button>`;
+  if (r.returned && !M) act = `<div class="alert warn"><b>Менеджер вернул заявку на уточнение</b>${esc(r.returned)}</div><div class="fld" id="w-add" style="margin-top:10px"><label for="f-add">Добавьте требования, по одному в строке</label><textarea id="f-add" style="min-height:90px">${esc(S.addBuf || '')}</textarea><p class="msg"></p></div><button class="btn pri" data-a="resend" data-v="${r.id}">Отправить повторно</button>`;
   else if (r.returned) act = `<div class="alert warn"><b>Ждём уточнения от клиента</b>${esc(r.returned)}</div>`;
   else if (r.stage === 0) act = M ? `<button class="btn pri" data-a="go" data-v="mod">Открыть модерацию</button>` : `<p class="sub">Заявка у менеджера ITPC на модерации.</p>`;
   else if (r.stage === 1) act = M ? `<button class="btn pri" data-a="next" data-v="${r.id}">ТЗ согласовано с клиентом, начать разработку</button>` : `<p class="sub">Аналитик готовит ТЗ по ГОСТ 34.602-2020, клиент согласует чек-лист.</p>`;
@@ -296,7 +296,7 @@ export const A = {
   resend: v => {
     const add = ($('#f-add') || {}).value || '';
     if (!lines(add).length) { const w = $('#w-add'); w.classList.add('bad'); w.querySelector('.msg').textContent = 'Добавьте хотя бы одно требование'; return null; }
-    return run('resend', v, { add });
+    return run('resend', v, { add }, () => { S.addBuf = ''; });
   },
   pm: (v, b) => { (S.mod[v] = S.mod[v] || {}).pm = b.dataset.p; render(); },
   next: v => run('next', v),
@@ -333,6 +333,8 @@ export function init(host, state) {
   });
   document.addEventListener('input', e => {
     const t = e.target;
+    if (t.id === 'f-csat') S.csatNote = t.value;
+    if (t.id === 'f-add') S.addBuf = t.value;
     if (t.dataset.cm) { (S.mod[t.dataset.cm] = S.mod[t.dataset.cm] || {}).cm = t.value; }
     if (t.dataset.note !== undefined) {
       const r = byId(S.uatSel); r.reqs[+t.dataset.note].note = t.value;
