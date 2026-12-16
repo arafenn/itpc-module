@@ -1,21 +1,31 @@
-// /portal: портал без входа, демо-режим. Данные живут в браузере, у каждого посетителя своя копия.
+// /portal: портал без входа. Заявки хранятся в браузере посетителя и не пропадают после обновления страницы.
 import * as R from './rules.js';
-import { seedData, DEMO_CLIENT, DEMO_START } from './seed.js';
+import { emptyData, DEMO_CLIENT, DEMO_START } from './seed.js';
 import * as U from './ui.js';
 const { $ } = U;
 
 const cal = R.calendar(R.DEFAULT_HOLIDAYS);
-function fresh() {
-  const d = seedData(cal);
-  return {
-    now: DEMO_START(), cal, role: 'client', client: DEMO_CLIENT, view: 'home', sel: 'ITPC-1039', uatSel: 'ITPC-1039', actSel: 'ITPC-1037', csatFor: null, csatPick: 0, seq: d.seq, paused: false,
-    reqs: d.reqs, arch: d.arch, tickets: d.tickets, notif: 0, tried: false, touched: {}, made: null, draft: R.emptyDraft(), mod: {},
-    log: d.log.map(e => ({ t: e.t, who: e.who, txt: e.txt })),
-  };
+const fresh = () => ({
+  now: DEMO_START(), cal, role: 'client', client: DEMO_CLIENT, view: 'home', sel: null, uatSel: null, actSel: null, csatFor: null, csatPick: 0, paused: false,
+  notif: 0, tried: false, touched: {}, made: null, draft: R.emptyDraft(), mod: {}, ...emptyData(),
+});
+
+// ---------- сохранение в браузере ----------
+const KEY = 'itpc-portal', KEEP = ['now', 'role', 'view', 'sel', 'uatSel', 'actSel', 'csatFor', 'notif', 'draft', 'mod', 'reqs', 'log', 'seq'];
+const pack = v => (v instanceof Date ? { $d: v.getTime() } : Array.isArray(v) ? v.map(pack) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, pack(x)])) : v);
+const unpack = v => (Array.isArray(v) ? v.map(unpack) : v && typeof v === 'object' ? ('$d' in v ? new Date(v.$d) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, unpack(x)]))) : v);
+let tourOn = false, tourHold = false, tourRun = 0, mine = null;
+function save() {
+  if (tourOn) return;
+  try { localStorage.setItem(KEY, JSON.stringify(pack(Object.fromEntries(KEEP.map(k => [k, S[k]]))))); } catch { /* хранилище недоступно: работаем без сохранения */ }
 }
-let S = fresh();
+function restore() {
+  try { const v = JSON.parse(localStorage.getItem(KEY)); return v && Array.isArray(v.reqs) ? { ...fresh(), ...unpack(v) } : fresh(); } catch { return fresh(); }
+}
+let S = restore();
 const ctx = () => ({ now: S.now, cal: S.cal, role: S.role });
 
+let sure = null; // «Сбросить» удаляет свои заявки, поэтому срабатывает со второго нажатия
 const H = {
   mode: 'demo',
   clockText: d => U.clockText('Демо-время', d),
@@ -31,6 +41,7 @@ const H = {
     if (bad.length) { U.log('Модуль', R.failText(bad)); return { errors: Object.fromEntries(bad.map(f => [f, U.check(f)])) }; }
     const id = 'ITPC-' + S.seq++;
     const r = R.createRequest(d, { id, now: S.now, cal: S.cal, client: S.client });
+    r.ci = [[2, 120], [0, 120]]; // первая сборка падает, чтобы было видно, что версия с ошибками клиенту не уходит
     S.reqs.push(r);
     U.log('Клиент', R.createdLog(r, S.client).txt);
     return { id };
@@ -39,7 +50,12 @@ const H = {
     role: v => { S.role = v; U.render(); },
     bell: () => { S.notif = 0; S.view = 'list'; U.render(); },
     pause: () => { S.paused = !S.paused; U.renderTop(); },
-    reset: () => { stopTour(); S = fresh(); U.setState(S); U.render(); U.toast('Демо-данные сброшены'); },
+    reset: (v, b) => {
+      if (tourOn) { stopTour(); return; }
+      const calm = () => { clearTimeout(sure); sure = null; b.textContent = 'Сбросить'; };
+      if (!sure) { b.textContent = 'Удалить все заявки?'; sure = setTimeout(calm, 4000); return; }
+      calm(); S = fresh(); U.setState(S); save(); U.render(); U.toast('Все заявки удалены');
+    },
     tour: () => runTour(),
     tourStop: () => stopTour(),
     tourPause: () => { tourHold = !tourHold; $('#tourPause').textContent = tourHold ? 'Продолжить' : 'Пауза'; },
@@ -52,52 +68,61 @@ setInterval(() => {
   U.liveSla();
   R.breaches(S.reqs, S.now, S.cal).forEach(b => { U.log(b.log.who, b.log.txt); if (S.view === 'list' || S.view === 'kpi') U.render(); });
 }, 1000);
+setInterval(save, 2000);
+addEventListener('pagehide', save);
 
-// ---------- демо-сценарий: 16 шагов ----------
-let tourOn = false, tourHold = false;
+// ---------- демо-сценарий: 16 шагов на отдельной заявке ----------
+// Свои заявки на это время откладываются и возвращаются после закрытия сценария.
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const hold = async ms => { await sleep(ms); while (tourHold && tourOn) await sleep(200); };
 const { setVal } = U;
 async function runTour() {
-  if (tourOn) return; tourOn = true; S.paused = true;
-  $('#tour').hidden = false;
-  let newId = null;
+  if (tourOn) return;
+  save(); tourOn = true; tourHold = false;
+  const run = ++tourRun, live = () => tourOn && run === tourRun;
+  const hold = async ms => { await sleep(ms); while (tourHold && live()) await sleep(200); };
+  mine = S; S = fresh(); S.paused = true; U.setState(S);
+  $('#tour').hidden = false; $('#tourPause').hidden = false; $('#tourStop').textContent = 'Остановить';
+  let id = null;
+  const act = (role, view) => { S.role = role; S.view = view; };
   const steps = [
-    ['Клиент открывает форму новой заявки в портале', () => { S.role = 'client'; S.view = 'new'; S.made = null; U.render(); }],
+    ['Клиент открывает форму новой заявки', () => { act('client', 'new'); U.render(); }],
     ['Клиент вводит данные, часть из них с ошибками', () => { setVal('contact', 'Сейтова Мадина'); setVal('email', 'seitova.kaspiy-log.kz'); setVal('phone', '+7 701 555'); setVal('type', 'Интеграция'); setVal('title', 'Выгрузка накладных в 1С'); setVal('reqs', 'Накладные выгружаются в 1С автоматически\nОшибки'); setVal('due', R.fd(S.cal.addWork(S.now, 4))); }],
     ['Модуль проверяет поля и показывает, что исправить', () => { U.submitNew(); }],
     ['Клиент исправляет данные: модуль сразу подтверждает каждое поле', () => { setVal('email', 'm.seitova@kaspiy-log.kz'); setVal('phone', '+7 701 555 20 14'); setVal('reqs', 'Накладные выгружаются в 1С автоматически\nЖурнал ошибок выгрузки с повторной отправкой\nОтчёт по выгруженным накладным за день'); setVal('due', R.fd(S.cal.addWork(S.now, 15))); const a = $('#f-agree'); a.checked = true; a.dispatchEvent(new Event('input', { bubbles: true })); R.FIELDS.forEach(f => { S.touched[f] = true; U.paintField(f); }); U.paintSum(); }],
-    ['Заявка отправлена: модуль присвоил номер, собрал чек-лист и запустил таймер SLA', () => { newId = U.submitNew(); }],
-    ['Менеджер ITPC видит заявку в очереди модерации', () => { S.role = 'manager'; S.view = 'mod'; S.mod[newId] = { pm: 'Антоний', cm: '' }; U.render(); }],
-    ['Проверка пройдена: менеджер назначает руководителя проекта и принимает заявку', () => { U.A.accept(newId); S.view = 'list'; S.sel = newId; U.render(); }],
-    ['Конвейер CI/CD проверяет версию по заявке ITPC-1041: тесты не прошли', () => { S.sel = 'ITPC-1041'; U.render(); U.A.ci('ITPC-1041'); }],
-    ['Ошибки исправлены, повторная сборка проходит, клиента зовут на приёмку', () => { U.A.ci('ITPC-1041'); }],
-    ['Клиент проверяет требования ITPC-1039 по чек-листу', () => { S.role = 'client'; S.view = 'uat'; S.uatSel = 'ITPC-1039'; U.render(); }],
-    ['Все требования подтверждены, приёмка завершена', () => { const r = U.byId('ITPC-1039'); r.reqs.forEach((x, i) => { if (x.st !== 'ok') R.perform('mark', r, { i, s: 'ok' }, ctx()); }); U.render(); }],
-    ['Модуль формирует акт сдачи-приёмки', () => { U.A.uatDone(); S.view = 'act'; S.actSel = 'ITPC-1039'; U.render(); }],
-    ['Менеджер передаёт полный комплект документации и кода', () => { S.role = 'manager'; H.act('kit', 'ITPC-1039', { all: true }); U.render(); }],
-    ['Клиент подписывает акт и оценивает работу', () => { S.role = 'client'; U.A.sign(); S.csatPick = 5; U.render(); const t = $('#f-csat'); if (t) t.value = 'Интеграция работает, приёмка прошла по чек-листу'; }],
-    ['Оценка сохранена, решение ушло на сопровождение', () => { U.A.csat(); }],
-    ['Показатели качества пересчитаны: срок сдачи вышел на цель', () => { S.role = 'manager'; S.view = 'kpi'; U.render(); }],
+    ['Заявка отправлена: модуль присвоил номер, собрал чек-лист и запустил таймер SLA', () => { id = U.submitNew(); }],
+    ['Менеджер ITPC видит заявку в очереди и выбирает руководителя проекта', () => { act('manager', 'mod'); S.mod[id] = { pm: 'Антоний', cm: '' }; U.render(); }],
+    ['Заявка прошла проверку, менеджер принимает её в работу', () => { U.A.accept(id); S.view = 'list'; S.sel = id; U.render(); }],
+    ['ТЗ согласовано с клиентом, команда закрывает спринты разработки', () => { U.A.next(id); U.A.sprint(id); U.A.sprint(id); }],
+    ['Конвейер CI/CD проверяет версию: тесты не прошли, клиенту она не уходит', () => { U.A.ci(id); }],
+    ['Ошибки исправлены, повторная сборка проходит, клиента зовут на приёмку', () => { U.A.ci(id); }],
+    ['Клиент проверяет каждое требование по чек-листу', () => { act('client', 'uat'); S.uatSel = id; U.render(); }],
+    ['Все требования подтверждены', () => { U.byId(id).reqs.forEach((x, i) => R.perform('mark', U.byId(id), { i, s: 'ok' }, ctx())); U.render(); }],
+    ['Приёмка завершена, модуль формирует акт', () => { U.A.uatDone(); S.view = 'act'; S.actSel = id; U.render(); }],
+    ['Менеджер передаёт полный комплект документации и кода', () => { act('manager', 'act'); H.act('kit', id, { all: true }); U.render(); }],
+    ['Клиент подписывает акт и оценивает работу', () => { act('client', 'act'); U.A.sign(); S.csatPick = 5; U.render(); const t = $('#f-csat'); if (t) t.value = 'Выгрузка работает, приёмка прошла по чек-листу'; }],
+    ['Оценка сохранена, показатели качества пересчитаны', () => { U.A.csat(); act('manager', 'kpi'); U.render(); }],
   ];
-  for (let i = 0; i < steps.length && tourOn; i++) {
+  for (let i = 0; i < steps.length; i++) {
     $('#tourTxt').innerHTML = `<b>Шаг ${i + 1} из ${steps.length}</b>${R.esc(steps[i][0])}`;
-    await hold(i ? 2600 : 900); if (!tourOn) break;
+    await hold(i ? 2600 : 900); if (!live()) return;
     if (i) S.now = new Date(S.now.getTime() + 6 * 60000);
     steps[i][1](); U.renderTop(); window.scrollTo({ top: 0, behavior: 'smooth' });
-    await hold(3400);
+    await hold(3400); if (!live()) return;
   }
-  if (tourOn) { $('#tourTxt').innerHTML = '<b>Готово</b>Сценарий пройден. Можно продолжить вручную или нажать «Сбросить»'; await sleep(4000); }
-  stopTour();
+  $('#tourTxt').innerHTML = '<b>Готово</b>Решение сдано';
+  $('#tourPause').hidden = true; $('#tourStop').textContent = 'Закрыть';
 }
-function stopTour() { tourOn = false; tourHold = false; const tp = $('#tourPause'); if (tp) tp.textContent = 'Пауза'; S.paused = false; $('#tour').hidden = true; U.renderTop(); }
+function stopTour() {
+  if (!tourOn) return;
+  tourOn = false; tourHold = false; $('#tour').hidden = true; $('#tourPause').textContent = 'Пауза';
+  S = mine; mine = null; U.setState(S); U.render();
+}
 
 // С сайта компании приходят ссылки вида portal?type=int#new: сразу открыть форму с нужным видом работ.
-const from = location.hash.slice(1), kind = { new: 'Новое решение', int: 'Интеграция', sup: 'Сопровождение' }[new URLSearchParams(location.search).get('type')];
-if (['new', 'list', 'uat', 'act', 'kpi'].includes(from)) S.view = from;
-if (kind) S.draft.type = kind;
+const query = new URLSearchParams(location.search), kind = { new: 'Новое решение', int: 'Интеграция', sup: 'Сопровождение' }[query.get('type')];
+if (location.hash === '#new') { S.role = 'client'; S.view = 'new'; if (kind) S.draft.type = kind; }
 
 U.init(H, S);
-window.__demo = { get S() { return S; }, A: U.A, render: U.render, submitNew: U.submitNew, setVal, paintField: U.paintField, paintSum: U.paintSum, FIELDS: R.FIELDS, runTour };
+window.__demo = { get S() { return S; }, A: U.A, render: U.render, submitNew: U.submitNew, setVal, runTour };
 U.render();
-if (new URLSearchParams(location.search).has('tour')) runTour();
+if (query.has('tour')) runTour();

@@ -235,11 +235,11 @@ export function stats(reqs, arch, tickets, now, cal) {
   const slaA = tickets[1] + metM, slaB = tickets[0] + mod.length + live;
   const rows = [
     ['Требования подтверждены с первого предъявления', `${sum('first')} из ${sum('n')} требований`, pct(sum('first'), sum('n')), 95, n1(pct(sum('first'), sum('n'))) + ' %', true],
-    ['Полный комплект документации и кода при сдаче', `${sum('kit')} из ${N} сдач`, pct(sum('kit'), N), 100, Math.round(pct(sum('kit'), N)) + ' %', true],
-    ['Доработки после сдачи, на одно решение', `${sum('rework')} на ${N} решений, в проектах 2026 г. было 1,0`, sum('rework') / N * 100, 70, n1(sum('rework') / N), false],
-    ['Оценка клиентов CSAT, из 5', `${N} анкет`, sum('csat') / N / 5 * 100, 90, (sum('csat') / N).toFixed(2).replace('.', ','), true],
+    ['Полный комплект документации и кода при сдаче', `${sum('kit')} из ${N} ${N === 1 ? 'сдачи' : 'сдач'}`, pct(sum('kit'), N), 100, Math.round(pct(sum('kit'), N)) + ' %', true],
+    ['Доработки после сдачи, на одно решение', `${sum('rework')} на ${N} ${pl(N, 'решение', 'решения', 'решений')}, в проектах 2026 г. было 1,0`, sum('rework') / N * 100, 70, n1(sum('rework') / N), false],
+    ['Оценка клиентов CSAT, из 5', `${N} ${pl(N, 'анкета', 'анкеты', 'анкет')}`, sum('csat') / N / 5 * 100, 90, (sum('csat') / N).toFixed(2).replace('.', ','), true],
     ['Обращения и первые ответы в сроки SLA', `${slaA} из ${slaB}`, pct(slaA, slaB), 95, n1(pct(slaA, slaB)) + ' %', true],
-    ['Решения сданы в согласованный срок', `${sum('onTime')} из ${N} решений`, pct(sum('onTime'), N), 90, n1(pct(sum('onTime'), N)) + ' %', true],
+    ['Решения сданы в согласованный срок', `${sum('onTime')} из ${N} ${N === 1 ? 'решения' : 'решений'}`, pct(sum('onTime'), N), 90, n1(pct(sum('onTime'), N)) + ' %', true],
   ];
   const good = rows.filter(x => (x[5] ? x[2] >= x[3] - 1e-9 : x[2] <= x[3])).length;
   return { done, N, rows, good };

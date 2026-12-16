@@ -49,7 +49,7 @@ export function portalViews(S) {
       <button class="tile" data-a="go" data-v="docs"><b>${docsOf().length}</b><span>${pl(docsOf().length, 'документ', 'документа', 'документов')}</span></button>
     </div>
     ${todo.length ? `<div class="panel"><h3>Ждёт вас</h3><ul class="todo">${todo.map(([r, t, a, v]) => `<li><span><b>${esc(r.title)}</b><small>${r.id}${client ? '' : ', ' + esc(r.client)}</small></span><button class="btn pri" data-a="${a}" data-v="${v}">${t}</button></li>`).join('')}</ul></div>` : ''}
-    ${client ? `<div class="panel"><h3>В работе</h3><div class="prog">${active.map(r => card(r, true)).join('') || '<p class="sub">Заявок в работе нет</p>'}</div></div>` : board()}
+    ${client ? `<div class="panel"><h3>В работе</h3><div class="prog">${active.map(r => card(r, true)).join('') || '<p class="sub">Пока нет заявок</p>'}</div></div>` : board()}
   </div>`;
 
   const services = () => `<div class="stack"><div class="hd"><h2>${client ? 'Мои услуги' : 'Услуги клиентов'}</h2></div>
@@ -64,7 +64,7 @@ export function portalViews(S) {
       return a;
     });
   }
-  const docs = () => `<div class="stack"><div class="hd"><h2>Документы</h2></div><div class="panel"><ul class="todo docs">${docsOf().map(([r, t, st, cls, a]) => `<li><span><b>${t}</b><small>${r.id}, ${esc(r.title)}</small></span><span class="row"><span class="chip ${cls}">${st}</span><button class="btn" data-a="${a}" data-v="${r.id}">Открыть</button></span></li>`).join('') || '<li>Документов пока нет</li>'}</ul></div></div>`;
+  const docs = () => `<div class="stack"><div class="hd"><h2>Документы</h2></div><div class="panel"><ul class="todo docs">${docsOf().map(([r, t, st, cls, a]) => `<li><span><b>${t}</b><small>${r.id}, ${esc(r.title)}</small></span><span class="row"><span class="chip ${cls}">${st}</span><button class="btn" data-a="${a}" data-v="${r.id}">Открыть</button></span></li>`).join('') || '<li class="sub">Документов пока нет</li>'}</ul></div></div>`;
 
   return [['home', 'Главная', home], ['srv', client ? 'Мои услуги' : 'Услуги клиентов', services], ['docs', 'Документы', docs]];
 }

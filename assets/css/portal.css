@@ -33,7 +33,7 @@ p{margin:0}
 .side button:hover{background:var(--surf)}
 .side button[aria-current=page]{background:var(--surf);box-shadow:inset 3px 0 0 var(--acc);font-weight:600}
 .side em{font-style:normal;font-size:12px;background:var(--line);border-radius:99px;padding:1px 8px;color:var(--ink)}
-.side .lock{color:var(--mut);font-size:12px}
+
 .sidecap{font-size:13px;color:var(--mut);padding:0 12px 6px}
 .panel{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:20px}
 .stack>*+*{margin-top:16px}

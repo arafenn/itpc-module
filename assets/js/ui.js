@@ -73,7 +73,6 @@ function slaHTML(r) {
   return `<div class="sla ${cls} sla-live" data-id="${r.id}"><div class="row" style="justify-content:space-between"><span class="sub">Первый ответ менеджера по SLA (${SLA[r.prio]} рабочих ч, приоритет «${r.prio}»)</span><span class="big">${left < 0 ? 'просрочено на ' + dur(left) : 'осталось ' + dur(left)}</span></div><div class="bar"><i style="width:${p}%"></i></div><p class="sub" style="margin-top:6px">Срок ответа: ${fdt(r.sla.due)}${left < 0 ? '. Заявка эскалирована руководителю службы поддержки' : ''}</p></div>`;
 }
 function vNew() {
-  if (S.role !== 'client') return `<div class="panel empty"><h2 style="color:var(--ink)">Заявку подаёт клиент</h2><p style="margin-top:8px">Новая заявка создаётся в кабинете клиента. Менеджер видит её в разделе «Модерация».</p>${H.mode === 'demo' ? '<button class="btn" style="margin-top:14px" data-a="role" data-v="client">Переключиться на клиента</button>' : ''}</div>`;
   const d = S.draft, m = minDue();
   const f = (id, inner, cls = '') => `<div class="fld ${cls}" id="w-${id}"><label for="f-${id}">${LABELS[id]} <s>*</s></label>${inner}<p class="msg"></p></div>`;
   const ok = S.made ? byId(S.made) : null;
@@ -128,10 +127,11 @@ function afterNew() {
 }
 function vList() {
   const L = mine(), counts = ST.map((_, i) => L.filter(r => r.stage === i).length);
+  if (!L.length) return `<div class="panel empty"><h2 style="color:var(--ink)">Заявок пока нет</h2>${isM() ? '' : '<button class="btn pri" style="margin-top:14px" data-a="go" data-v="new">Новая заявка</button>'}</div>`;
   if (!L.find(r => r.id === S.sel)) S.sel = L[0] && L[0].id;
   const r = byId(S.sel);
   return `<div class="stack">
-  <div class="hd"><div><h2>Заявки и статусы</h2><p class="sub">${isM() ? 'Менеджер видит заявки всех клиентов' : 'Клиент видит только заявки своей компании: ' + esc(S.client)}</p></div><span class="chip">${L.length} ${pl(L.length, 'заявка', 'заявки', 'заявок')}</span></div>
+  <div class="hd"><div><h2>${isM() ? 'Все заявки' : 'Мои заявки'}</h2><p class="sub">${isM() ? 'Менеджер видит заявки всех клиентов' : 'Клиент видит только заявки своей компании: ' + esc(S.client)}</p></div><span class="chip">${L.length} ${pl(L.length, 'заявка', 'заявки', 'заявок')}</span></div>
   <div class="panel"><h3 style="margin-bottom:12px">Сколько заявок на каждом этапе</h3>${routeHTML(null, counts)}</div>
   <div class="grid2 split">
     <div class="list">${L.map(x => `<button class="item" data-a="sel" data-v="${x.id}" aria-current="${x.id === S.sel}"><span><b>${x.id}</b> ${esc(x.title)}<br><small>${isM() ? esc(x.client) + ', ' : ''}срок ${fd(pd(x.due))}</small></span><span>${stageChip(x)}</span></button>`).join('')}</div>
@@ -157,7 +157,7 @@ function cardHTML(r) {
   else if (r.stage === 1) act = M ? `<button class="btn pri" data-a="next" data-v="${r.id}">ТЗ согласовано с клиентом, начать разработку</button>` : `<p class="sub">Аналитик готовит ТЗ по ГОСТ 34.602-2020, клиент согласует чек-лист.</p>`;
   else if (r.stage === 2) act = M ? `<button class="btn pri" data-a="sprint" data-v="${r.id}">Закрыть спринт ${r.sprint[0]} из ${r.sprint[1]} (демо клиенту проведено)</button>` : `<p class="sub">Идёт спринт ${r.sprint[0]} из ${r.sprint[1]}. В конце спринта команда показывает результат.</p>`;
   else if (r.stage === 3) act = M ? `<button class="btn pri" data-a="ci" data-v="${r.id}" id="ciBtn">Запустить конвейер CI/CD</button>${r.ciLast ? `<div class="alert ${r.ciLast[0] ? 'err' : 'ok'}" style="margin-top:10px" id="ciRes"><b>Сборка #${r.ciN}: ${r.ciLast[0] ? `не прошли ${r.ciLast[0]} из ${r.ciLast[1]} тестов` : `${r.ciLast[1]} тестов без ошибок`}</b>${r.ciLast[0] ? 'Версия не уходит клиенту: задача возвращена разработчику' : 'Версия передана на приёмку'}</div>` : ''}` : `<p class="sub">Версия проходит автоматические тесты. Клиенту её покажут только после успешной сборки.</p>${r.ciLast && r.ciLast[0] ? `<div class="alert warn" style="margin-top:10px">Последняя сборка не прошла тесты, команда исправляет ошибки</div>` : ''}`;
-  else if (r.stage === 4) act = `<button class="btn pri" data-a="goUat" data-v="${r.id}">Перейти к приёмке</button>`;
+  else if (r.stage === 4) act = M ? `<p class="sub">Клиент проверяет требования: подтверждено ${okN} из ${r.reqs.length}.</p>` : `<button class="btn pri" data-a="goUat" data-v="${r.id}">Перейти к приёмке</button>`;
   else if (r.stage === 5) act = `<button class="btn pri" data-a="goAct" data-v="${r.id}">Перейти к акту</button>`;
   else act = `<div class="alert ok"><b>Решение сдано и на сопровождении</b>Оценка клиента: ${r.csat ?? 'нет'} из 5${r.csatNote ? '. «' + esc(r.csatNote) + '»' : ''}</div>`;
   return `<div class="panel" id="card"><div class="hd"><div><p class="sub">${r.id}, ${esc(r.type.toLowerCase())}</p><h2 style="font-size:21px">${esc(r.title)}</h2></div>${stageChip(r)}</div>
@@ -168,7 +168,6 @@ function cardHTML(r) {
   <h3 style="margin:18px 0 6px">История заявки</h3><ul class="hist">${r.hist.slice().reverse().map(h => `<li><time>${fdt(h[0])}</time><span>${esc(h[1])}</span></li>`).join('')}</ul></div>`;
 }
 function vMod() {
-  if (!isM()) return `<div class="panel empty" id="deny"><h2 style="color:var(--ink)">Раздел доступен только менеджеру ITPC</h2><p style="margin-top:8px">Права в модуле настроены по ролям: клиент подаёт заявки, видит свои статусы, принимает работу и подписывает акт. Модерацию ведёт менеджер.</p>${H.mode === 'demo' ? '<button class="btn" style="margin-top:14px" data-a="role" data-v="manager">Переключиться на менеджера</button>' : ''}</div>`;
   const Q = S.reqs.filter(r => r.stage === 0 && !r.returned);
   return `<div class="stack"><div class="hd"><div><h2>Модерация заявок</h2><p class="sub">Менеджер проверяет полноту заявки, назначает руководителя проекта или возвращает на уточнение</p></div><span class="chip ${Q.length ? 'warn' : 'ok'}">в очереди: ${Q.length}</span></div>
   ${Q.length ? Q.map(r => { const C = R.modChecks(r, S.cal), fail = C.some(c => c[1] === false), m = S.mod[r.id] || {}; return `<div class="panel" id="m-${r.id}"><div class="hd"><div><p class="sub">${r.id}, ${esc(r.client)}, создана ${fdt(r.created)}</p><h3 style="font-size:19px">${esc(r.title)}</h3></div><span class="chip">${esc(r.type)}, ${r.prio.toLowerCase()} приоритет</span></div>
@@ -221,6 +220,7 @@ function csatHTML(r) {
 }
 function vKpi() {
   const K = H.kpi();
+  if (!K.N) return '<div class="panel empty"><h2 style="color:var(--ink)">Показателей пока нет</h2><p style="margin-top:8px">Они появятся, когда клиент подпишет первый акт и поставит оценку.</p></div>';
   return `<div class="stack"><div class="hd"><div><h2>Показатели качества: ${K.good} из 6 на уровне цели</h2><p class="sub">Критерии из устава проекта. Считаются по закрытым заявкам${H.mode === 'demo' ? ' демо-режима' : ''} и обновляются после каждого действия</p></div><span class="chip ${K.good === 6 ? 'ok' : 'warn'}">${K.good === 6 ? 'все критерии выполнены' : 'есть отставание'}</span></div>
   <div class="panel" id="kpis">${K.rows.map(r => { const hit = r[5] ? r[2] >= r[3] - 1e-9 : r[2] <= r[3]; return `<div class="kpi"><div><b>${r[0]}</b><small>${r[1]}. Цель: ${r[5] ? (r[3] === 90 && r[0].includes('CSAT') ? 'не ниже 4,5' : 'не меньше ' + r[3] + ' %') : 'не больше 0,7'}</small></div><div class="meter"><i style="width:${Math.min(100, r[2])}%;background:${hit ? 'var(--ok)' : 'var(--warn)'}"></i><span class="tg" style="left:calc(${r[3]}% - 1px)"></span></div><div class="v" style="color:${hit ? 'var(--ok)' : 'var(--warn)'}">${r[4]}</div></div>`; }).join('')}
   <p class="sub" style="margin-top:10px">Оранжевая метка на шкале показывает цель. Для доработок лучше меньше: шкала показывает долю от уровня 2026 г.</p></div>
@@ -228,7 +228,13 @@ function vKpi() {
 }
 
 // ---------- отрисовка ----------
-export const VIEWS = [['new', 'Новая заявка'], ['list', 'Заявки и статусы'], ['mod', 'Модерация'], ['uat', 'Приёмка (UAT)'], ['act', 'Акт и оценка'], ['kpi', 'Показатели']];
+// У клиента и менеджера свои вкладки модуля.
+const TABS = {
+  client: [['new', 'Новая заявка'], ['list', 'Мои заявки'], ['uat', 'Приёмка (UAT)'], ['act', 'Акт и оценка']],
+  manager: [['mod', 'Модерация'], ['list', 'Все заявки'], ['act', 'Передача и акт'], ['kpi', 'Показатели']],
+};
+const tabs = () => TABS[isM() ? 'manager' : 'client'];
+const cabinet = () => [...P.portalViews(S), ...(H.extraViews ? H.extraViews() : [])];
 const V = { new: vNew, list: vList, mod: vMod, uat: vUat, act: vAct, kpi: vKpi };
 export function renderTop() {
   const d = S.now, c = $('#clock'); if (c) c.textContent = H.clockText(d);
@@ -238,8 +244,8 @@ export function renderTop() {
   const bell = $('#bell'); if (bell) bell.hidden = S.role !== 'client';
   const p = $('#pause'); if (p) p.textContent = S.paused ? 'Пуск' : 'Пауза';
   const L = mine(), cnt = { list: L.filter(r => r.stage < 6).length, mod: S.reqs.filter(r => r.stage === 0 && !r.returned).length, uat: L.filter(r => r.stage === 4).length, act: L.filter(r => r.stage === 5).length };
-  const link = ([k, t]) => `<button data-a="go" data-v="${k}" ${S.view === k ? 'aria-current="page"' : ''}><span>${t}</span>${k === 'mod' && !isM() ? '<span class="lock">менеджер</span>' : cnt[k] ? `<em>${cnt[k]}</em>` : ''}</button>`;
-  $('#nav').innerHTML = `<p class="sidecap">Личный кабинет</p>${[...P.portalViews(S), ...(H.extraViews ? H.extraViews() : [])].map(link).join('')}<p class="sidecap mod">Модуль сдачи IT-решений</p>${VIEWS.map(link).join('')}`;
+  const link = ([k, t]) => `<button data-a="go" data-v="${k}" ${S.view === k ? 'aria-current="page"' : ''}><span>${t}</span>${cnt[k] ? `<em>${cnt[k]}</em>` : ''}</button>`;
+  $('#nav').innerHTML = `<p class="sidecap">Личный кабинет</p>${cabinet().map(link).join('')}<p class="sidecap mod">Модуль сдачи IT-решений</p>${tabs().map(link).join('')}`;
 }
 export function renderLog() {
   // Клиент не видит события по заявкам других компаний.
@@ -249,8 +255,9 @@ export function renderLog() {
   S.log.forEach(e => { e.fresh = false; });
 }
 export function render() {
+  if (![...cabinet(), ...tabs()].some(v => v[0] === S.view)) S.view = 'home';
   renderTop();
-  const extra = [...P.portalViews(S), ...(H.extraViews ? H.extraViews() : [])].find(v => v[0] === S.view);
+  const extra = cabinet().find(v => v[0] === S.view);
   $('#view').innerHTML = extra ? extra[2]() : (V[S.view] || vList)();
   if (extra && extra[3]) extra[3]();
   if (S.view === 'new') afterNew();
