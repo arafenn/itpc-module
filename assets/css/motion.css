@@ -85,3 +85,6 @@ body:has(.conv) .toast{top:84px}
 .kpi{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 108px}.kpi .v{font-size:19px;letter-spacing:-.04em}
 .sla .big{font-size:19px}.logcol .hd{flex-wrap:nowrap;align-items:baseline}.logcol h3{font-size:14.5px}.logcol .sub{font-size:13px;white-space:nowrap}
 @media(max-width:600px){.kpi{grid-template-columns:minmax(0,1fr) 96px}.kpi .v{font-size:17px}}
+/* точки под мышкой не мешают читать: вокруг текста тёмный ореол */
+.co-hero .lead,.co-hero .nums,.co-cta .wrap>div:first-child{text-shadow:0 0 3px var(--top),0 0 3px var(--top),0 0 6px var(--top),0 0 6px var(--top),0 0 10px var(--top),0 0 10px var(--top)}
+.co-hero .co-btn:not(.pri){background:var(--top)}
