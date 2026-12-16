@@ -1,6 +1,6 @@
 // Чат менеджера и клиента по заявке: текст, фото, файлы, голосовые и согласование ТЗ.
 import { S, H, $, byId, run, render, renderTop, toast, toastOff } from './ui.js';
-import { esc, ft, fd, ymd, TEAM } from './rules.js';
+import { esc, ft, fd, ymd, TEAM, chatOpen } from './rules.js';
 import { face } from './portal.js';
 import { pop } from './motion.js';
 
@@ -11,10 +11,11 @@ const I = {
   send: '<path d="M4 12l16-8-6 16-3-6z"/>',
 };
 const ic = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
-const mine = () => S.reqs.filter(r => S.role !== 'client' || r.client === S.client);
+const own = () => S.reqs.filter(r => S.role !== 'client' || r.client === S.client);
+const mine = () => own().filter(chatOpen);
 const msgs = id => (S.chat || []).filter(m => m.r === id);
 const unread = id => (H.unread ? H.unread(id) : (S.unread || {})[id]) || 0;
-export const unreadOf = unread;
+export const unreadOf = id => (chatOpen(byId(id)) ? unread(id) : 0);
 export const unreadAll = () => mine().reduce((n, r) => n + unread(r.id), 0);
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const ROLE = { client: 'клиент', manager: 'менеджер', admin: 'суперадмин' };
@@ -71,6 +72,7 @@ export function refresh() { if (!$('#msgs') || !byId(S.chatSel)) { render(); ret
 
 export function vChat() {
   const L = mine();
+  if (!L.length && own().length) return `<div class="panel empty"><h2 style="color:var(--ink)">Чат откроется, когда менеджер примет заявку</h2><p style="margin:10px auto 18px;max-width:34em">${S.role === 'client' ? 'Сейчас она на модерации. Если что-то непонятно, менеджер вернёт её с комментарием.' : 'Заявка ещё на модерации. Если что-то непонятно, её можно вернуть клиенту на уточнение.'}</p><button class="btn pri" data-a="go" data-v="${S.role === 'client' ? 'list' : 'mod'}">${S.role === 'client' ? 'Открыть мои заявки' : 'Перейти к модерации'}</button></div>`;
   if (!L.length) return '<div class="panel empty"><h2 style="color:var(--ink)">Чат появится вместе с первой заявкой</h2></div>';
   if (!L.find(r => r.id === S.chatSel)) { const last = (S.chat || []).filter(m => L.some(r => r.id === m.r)).pop(); S.chatSel = last ? last.r : L[L.length - 1].id; }
   const r = byId(S.chatSel), who = S.role === 'client' ? TEAM.manager : TEAM.client;
