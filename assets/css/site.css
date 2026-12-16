@@ -100,3 +100,23 @@ a.tbtn{text-decoration:none;display:inline-flex;align-items:center}
 .srv .panel{display:grid;gap:8px;justify-items:start}
 .srv svg{width:36px;height:36px;stroke:var(--acc);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:600px){.tiles{gap:8px}.tile{padding:12px}.tile b{font-size:26px}.tile span{font-size:13px}}
+
+/* руководители проектов */
+.ava{display:inline-grid;place-items:end center;width:30px;height:30px;border-radius:50%;overflow:hidden;background:#56616C;flex:none}
+.ava svg{width:82%;height:82%;fill:#fff;display:block}
+.ava.p0{background:#E2622B}.ava.p1{background:#1A6E67}.ava.p2{background:#3C5A99}
+.pm{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.prog .pm{font-size:14px}.prog .pm .ava{width:24px;height:24px}
+.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pick button{display:grid;justify-items:center;gap:6px;padding:10px 4px;border:1px solid var(--line);border-radius:10px;background:var(--surf2);cursor:pointer;font-size:14px;font-weight:600}
+.pick button:hover{border-color:var(--mut)}
+.pick button[aria-pressed=true]{border-color:var(--acc);background:var(--acc-bg);box-shadow:inset 0 0 0 1px var(--acc)}
+.pick .ava{width:40px;height:40px}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:14px}
+.pmh{display:flex;align-items:center;gap:10px}
+.pmh .ava{width:44px;height:44px}
+.pmh b{display:block;font-size:17px;font-weight:600;line-height:1.2}
+.pmh small{color:var(--mut);font-size:13px}
+.prog.one{grid-template-columns:minmax(0,1fr)}
+.board .ttl{flex-direction:column;gap:6px}
+@media(max-width:760px){.board{grid-template-columns:minmax(0,1fr)}}

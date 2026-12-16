@@ -68,7 +68,7 @@ async function runTour() {
     ['Модуль проверяет поля и показывает, что исправить', () => { U.submitNew(); }],
     ['Клиент исправляет данные: модуль сразу подтверждает каждое поле', () => { setVal('email', 'm.seitova@kaspiy-log.kz'); setVal('phone', '+7 701 555 20 14'); setVal('reqs', 'Накладные выгружаются в 1С автоматически\nЖурнал ошибок выгрузки с повторной отправкой\nОтчёт по выгруженным накладным за день'); setVal('due', R.fd(S.cal.addWork(S.now, 15))); const a = $('#f-agree'); a.checked = true; a.dispatchEvent(new Event('input', { bubbles: true })); R.FIELDS.forEach(f => { S.touched[f] = true; U.paintField(f); }); U.paintSum(); }],
     ['Заявка отправлена: модуль присвоил номер, собрал чек-лист и запустил таймер SLA', () => { newId = U.submitNew(); }],
-    ['Менеджер ITPC видит заявку в очереди модерации', () => { S.role = 'manager'; S.view = 'mod'; S.mod[newId] = { pm: 'Ким А.', cm: '' }; U.render(); }],
+    ['Менеджер ITPC видит заявку в очереди модерации', () => { S.role = 'manager'; S.view = 'mod'; S.mod[newId] = { pm: 'Антоний', cm: '' }; U.render(); }],
     ['Проверка пройдена: менеджер назначает руководителя проекта и принимает заявку', () => { U.A.accept(newId); S.view = 'list'; S.sel = newId; U.render(); }],
     ['Конвейер CI/CD проверяет версию по заявке ITPC-1041: тесты не прошли', () => { S.sel = 'ITPC-1041'; U.render(); U.A.ci('ITPC-1041'); }],
     ['Ошибки исправлены, повторная сборка проходит, клиента зовут на приёмку', () => { U.A.ci('ITPC-1041'); }],

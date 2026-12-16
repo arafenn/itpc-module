@@ -162,7 +162,7 @@ function cardHTML(r) {
   else act = `<div class="alert ok"><b>Решение сдано и на сопровождении</b>Оценка клиента: ${r.csat ?? 'нет'} из 5${r.csatNote ? '. «' + esc(r.csatNote) + '»' : ''}</div>`;
   return `<div class="panel" id="card"><div class="hd"><div><p class="sub">${r.id}, ${esc(r.type.toLowerCase())}</p><h2 style="font-size:21px">${esc(r.title)}</h2></div>${stageChip(r)}</div>
   ${routeHTML(r)}
-  <dl class="kv" style="margin:16px 0"><dt>Клиент</dt><dd>${esc(r.client)}, ${esc(r.contact)}</dd><dt>Срок сдачи</dt><dd>${fd(pd(r.due))}</dd><dt>Руководитель проекта</dt><dd>${esc(r.pm || 'назначит менеджер')}</dd><dt>Требования</dt><dd>${r.reqs.length}, подтверждено при приёмке: ${okN}</dd>${filesHTML(r)}${r.jira && M ? `<dt>Jira</dt><dd>${esc(r.jira)}</dd>` : ''}</dl>
+  <dl class="kv" style="margin:16px 0"><dt>Клиент</dt><dd>${esc(r.client)}, ${esc(r.contact)}</dd><dt>Срок сдачи</dt><dd>${fd(pd(r.due))}</dd><dt>Руководитель проекта</dt><dd>${r.pm ? `<span class="pm">${P.face(r.pm)}${esc(r.pm)}</span>` : 'назначит менеджер'}</dd><dt>Требования</dt><dd>${r.reqs.length}, подтверждено при приёмке: ${okN}</dd>${filesHTML(r)}${r.jira && M ? `<dt>Jira</dt><dd>${esc(r.jira)}</dd>` : ''}</dl>
   ${slaHTML(r)}
   <div style="margin-top:14px">${act}</div>
   <h3 style="margin:18px 0 6px">История заявки</h3><ul class="hist">${r.hist.slice().reverse().map(h => `<li><time>${fdt(h[0])}</time><span>${esc(h[1])}</span></li>`).join('')}</ul></div>`;
@@ -174,7 +174,7 @@ function vMod() {
   ${Q.length ? Q.map(r => { const C = R.modChecks(r, S.cal), fail = C.some(c => c[1] === false), m = S.mod[r.id] || {}; return `<div class="panel" id="m-${r.id}"><div class="hd"><div><p class="sub">${r.id}, ${esc(r.client)}, создана ${fdt(r.created)}</p><h3 style="font-size:19px">${esc(r.title)}</h3></div><span class="chip">${esc(r.type)}, ${r.prio.toLowerCase()} приоритет</span></div>
     <div class="grid2"><div>${slaHTML(r)}<ul class="checks">${C.map(c => `<li class="${c[1] === false ? 'no' : c[1] === null ? 'opt' : ''}">${esc(c[0])}</li>`).join('')}</ul>
     <p class="sub" style="margin-top:8px">Требования: ${r.reqs.map((x, i) => `Т-${i + 1} ${esc(x.t)}`).join('; ')}</p></div>
-    <div><div class="fld"><label for="pm-${r.id}">Руководитель проекта</label><select id="pm-${r.id}" data-pm="${r.id}"><option value="">Выберите</option>${PMS.map(p => `<option ${m.pm === p ? 'selected' : ''}>${p}</option>`).join('')}</select><p class="msg">${fail ? 'Принять нельзя: заявка не прошла проверку' : 'Нужен, чтобы принять заявку'}</p></div>
+    <div><div class="fld"><label id="pm-${r.id}">Руководитель проекта</label><div class="pick" role="group" aria-labelledby="pm-${r.id}">${PMS.map(p => `<button type="button" data-a="pm" data-v="${r.id}" data-p="${p}" aria-pressed="${m.pm === p}">${P.face(p)}${p}</button>`).join('')}</div><p class="msg">${fail ? 'Принять нельзя: заявка не прошла проверку' : 'Нужен, чтобы принять заявку'}</p></div>
     <div class="fld ${m.bad ? 'bad' : ''}" id="wc-${r.id}"><label for="cm-${r.id}">Комментарий клиенту</label><textarea id="cm-${r.id}" data-cm="${r.id}" style="min-height:70px" placeholder="${fail ? 'Что уточнить: например, добавьте требования и перенесите срок' : 'Необязательно'}">${esc(m.cm || '')}</textarea><p class="msg">${m.bad ? 'Чтобы вернуть заявку, напишите, что уточнить (от 10 символов)' : ''}</p></div>
     <div class="row"><button class="btn okb" data-a="accept" data-v="${r.id}" ${fail || !m.pm ? 'disabled' : ''}>Принять в работу</button><button class="btn" data-a="ret" data-v="${r.id}">Вернуть на уточнение</button></div></div></div></div>`; }).join('') : '<div class="panel empty">Очередь пуста: все заявки обработаны</div>'}
   </div>`;
@@ -291,6 +291,7 @@ export const A = {
     if (!lines(add).length) { const w = $('#w-add'); w.classList.add('bad'); w.querySelector('.msg').textContent = 'Добавьте хотя бы одно требование'; return null; }
     return run('resend', v, { add });
   },
+  pm: (v, b) => { (S.mod[v] = S.mod[v] || {}).pm = b.dataset.p; render(); },
   next: v => run('next', v),
   sprint: v => run('sprint', v),
   ci: v => run('ci', v),
@@ -318,7 +319,6 @@ export function init(host, state) {
   });
   document.addEventListener('change', e => {
     const t = e.target;
-    if (t.dataset.pm) { (S.mod[t.dataset.pm] = S.mod[t.dataset.pm] || {}).pm = t.value; render(); }
     if (t.dataset.uatsel) { S.uatSel = t.value; render(); }
     if (t.dataset.actsel) { S.actSel = t.value; render(); }
     if (t.dataset.kit) A.kit(t.dataset.kit, t.checked);

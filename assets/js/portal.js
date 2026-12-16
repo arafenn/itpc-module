@@ -1,6 +1,9 @@
 // Разделы личного кабинета вокруг модуля: главная, услуги, документы.
 // Общие для /portal (данные в браузере) и /app (данные с сервера).
-import { esc, fd, pd, pl, ST, KIT } from './rules.js';
+import { esc, fd, pd, pl, ST, KIT, PMS } from './rules.js';
+
+// Значок руководителя проекта: у каждого свой цвет.
+export const face = name => `<span class="ava p${PMS.indexOf(name)}" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4.6"/><path d="M2.5 24c.4-6 4.3-9 9.5-9s9.1 3 9.5 9z"/></svg></span>`;
 
 // Услуги ITPC, подключённые у клиентов. Данные тестовые.
 const SERVICES = [
@@ -34,6 +37,10 @@ export function portalViews(S) {
   });
   const active = reqs.filter(r => r.stage < 6);
 
+  const card = (r, who) => `<button data-a="open" data-v="${r.id}"><span class="ttl"><b>${esc(r.title)}</b><span class="chip ${r.returned ? 'warn' : r.stage === 6 ? 'ok' : 'acc'}">${r.returned ? 'нужно уточнение' : r.stage === 6 ? 'Сдано' : ST[r.stage][0]}</span></span><span class="steps" aria-hidden="true">${ST.map((_, i) => `<i class="${i < r.stage || r.stage === 6 ? 'd' : i === r.stage ? 'n' : ''}"></i>`).join('')}</span><small>срок ${fd(pd(r.due))}</small>${who && r.pm ? `<span class="pm">${face(r.pm)}${esc(r.pm)}</span>` : ''}</button>`;
+  // Доска менеджера: у каждого руководителя своя колонка с проектами.
+  const board = () => `<div class="panel"><h3>Руководители проектов</h3><div class="board">${PMS.map(p => { const own = reqs.filter(r => r.pm === p); return `<section><div class="pmh">${face(p)}<span><b>${esc(p)}</b><small>${own.length} ${pl(own.length, 'проект', 'проекта', 'проектов')}</small></span></div><div class="prog one">${own.map(r => card(r)).join('')}</div></section>`; }).join('')}</div></div>`;
+
   const home = () => `<div class="stack">
     <div class="hd"><h2>${client ? esc(S.client) : 'Рабочее место ITPC'}</h2>${client ? '<button class="btn pri" data-a="go" data-v="new">Новая заявка</button>' : ''}</div>
     <div class="tiles">
@@ -42,7 +49,7 @@ export function portalViews(S) {
       <button class="tile" data-a="go" data-v="docs"><b>${docsOf().length}</b><span>${pl(docsOf().length, 'документ', 'документа', 'документов')}</span></button>
     </div>
     ${todo.length ? `<div class="panel"><h3>Ждёт вас</h3><ul class="todo">${todo.map(([r, t, a, v]) => `<li><span><b>${esc(r.title)}</b><small>${r.id}${client ? '' : ', ' + esc(r.client)}</small></span><button class="btn pri" data-a="${a}" data-v="${v}">${t}</button></li>`).join('')}</ul></div>` : ''}
-    <div class="panel"><h3>В работе</h3><div class="prog">${active.map(r => `<button data-a="open" data-v="${r.id}"><span class="ttl"><b>${esc(r.title)}</b><span class="chip ${r.returned ? 'warn' : 'acc'}">${r.returned ? 'нужно уточнение' : ST[r.stage][0]}</span></span><span class="steps" aria-hidden="true">${ST.map((_, i) => `<i class="${i < r.stage ? 'd' : i === r.stage ? 'n' : ''}"></i>`).join('')}</span><small>срок ${fd(pd(r.due))}</small></button>`).join('') || '<p class="sub">Заявок в работе нет</p>'}</div></div>
+    ${client ? `<div class="panel"><h3>В работе</h3><div class="prog">${active.map(r => card(r, true)).join('') || '<p class="sub">Заявок в работе нет</p>'}</div></div>` : board()}
   </div>`;
 
   const services = () => `<div class="stack"><div class="hd"><h2>${client ? 'Мои услуги' : 'Услуги клиентов'}</h2></div>

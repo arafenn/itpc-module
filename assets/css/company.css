@@ -73,3 +73,10 @@ html{scroll-behavior:smooth;scroll-padding-top:76px}
   .way i{width:46px;height:46px;margin:0;flex:none}
 }
 @media(max-width:520px){.serv{grid-template-columns:minmax(0,1fr)}.gatep{padding:22px 18px}.co-sec{padding-top:48px}.co-btn{width:100%;justify-content:center}}
+
+/* руководители проектов */
+.crew{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.crew div{display:grid;justify-items:center;gap:14px;background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:28px 12px 24px}
+.crew .ava{width:96px;height:96px}
+.crew b{font-size:20px;font-weight:600}
+@media(max-width:520px){.crew{gap:8px}.crew div{padding:18px 6px 16px;gap:10px}.crew .ava{width:64px;height:64px}.crew b{font-size:16px}}
