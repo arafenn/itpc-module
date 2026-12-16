@@ -1,7 +1,7 @@
 // Поле точек, которое выгибается под мышкой, как будто под ним катится шар. Щелчок пускает волну.
 // Без мыши по полю изредка проходит лёгкая волна. Рисуем, только когда блок виден.
 const mix = (a, b, k) => a.map((x, i) => Math.round(x + (b[i] - x) * k));
-export function dots(box, { base = [38, 48, 77], hot = [122, 167, 255], step = 24, radius = 210, push = 26, grow = 4.2 } = {}) {
+export function dots(box, { base = [38, 48, 77], hot = [122, 167, 255], step = 24, radius = 145, push = 18, grow = 3.4 } = {}) {
   const c = document.createElement('canvas'); c.className = 'dots'; c.setAttribute('aria-hidden', 'true'); box.prepend(c); box.classList.add('has-dots');
   const x = c.getContext('2d'); let w = 0, h = 0, seen = false, raf = 0, waves = [], idle = performance.now() + 1200;
   const p = { x: 0, y: 0, tx: 0, ty: 0, s: 0, ts: 0 };
