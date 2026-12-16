@@ -1,7 +1,8 @@
 // Чат менеджера и клиента по заявке: текст, фото, файлы, голосовые и согласование ТЗ.
-import { S, H, $, byId, run, render, renderTop, toast } from './ui.js';
+import { S, H, $, byId, run, render, renderTop, toast, toastOff } from './ui.js';
 import { esc, ft, fd, ymd, TEAM } from './rules.js';
 import { face } from './portal.js';
+import { pop } from './motion.js';
 
 const I = {
   photo: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/>',
@@ -43,6 +44,7 @@ function bubble(m, lastTz, r) {
 function paint(force) {
   const box = $('#msgs'), id = S.chatSel, r = byId(id); if (!box || !r) return;
   const L = msgs(id), tz = L.filter(m => m.kind === 'tz').pop(), low = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  const live = !force && box.dataset.r === id;
   if (force || box.dataset.r !== id) { box.innerHTML = ''; box.dataset.r = id; }
   if (!L.length) box.innerHTML = '<p class="sys" data-k="0">Напишите первым</p>';
   else { const e = box.querySelector('[data-k="0"]'); if (e) e.remove(); }
@@ -52,7 +54,7 @@ function paint(force) {
     const old = box.querySelector(`[data-m="${m.id}"]`);
     if (!old) {
       const w = document.createElement('div'); w.dataset.m = m.id; w.dataset.k = key;
-      w.innerHTML = (d !== day ? `<p class="sys">${fd(m.t)}</p>` : '') + bubble(m, m === tz, r); box.append(w); added = true;
+      w.innerHTML = (d !== day ? `<p class="sys">${fd(m.t)}</p>` : '') + bubble(m, m === tz, r); box.append(w); added = true; if (live) pop(w.querySelector('.ms') || w, m.role === S.role);
     } else if (old.dataset.k !== key) { old.dataset.k = key; old.innerHTML = (d !== day ? `<p class="sys">${fd(m.t)}</p>` : '') + bubble(m, m === tz, r); }
     day = d;
   });
@@ -61,10 +63,11 @@ function paint(force) {
 }
 function dialogs() {
   const box = $('#dlg'); if (!box) return;
-  box.innerHTML = mine().map(r => [r, msgs(r.id).pop()]).sort((a, b) => (b[1] ? b[1].id : 0) - (a[1] ? a[1].id : 0) || b[0].id.localeCompare(a[0].id)).map(([r, m]) => `<button data-a="chatSel" data-v="${r.id}" aria-current="${r.id === S.chatSel}"><span><b>${esc(r.title)}</b><small>${esc(brief(m))}</small></span>${unread(r.id) ? `<em>${unread(r.id)}</em>` : ''}</button>`).join('');
+  const html = mine().map(r => [r, msgs(r.id).pop()]).sort((a, b) => (b[1] ? b[1].id : 0) - (a[1] ? a[1].id : 0) || b[0].id.localeCompare(a[0].id)).map(([r, m]) => `<button data-a="chatSel" data-v="${r.id}" aria-current="${r.id === S.chatSel}"><span><b>${esc(r.title)}</b><small>${esc(brief(m))}</small></span>${unread(r.id) ? `<em>${unread(r.id)}</em>` : ''}</button>`).join('');
+  if (box.drawn !== html) box.innerHTML = box.drawn = html;
 }
 // Сервер прислал новое: дописываем сообщения, не трогая поле ввода и запись голоса.
-export function refresh() { if (!$('#msgs')) { render(); return; } dialogs(); paint(); }
+export function refresh() { if (!$('#msgs') || !byId(S.chatSel)) { render(); return; } dialogs(); paint(); }
 
 export function vChat() {
   const L = mine();
@@ -93,15 +96,16 @@ export function afterChat() {
 }
 
 // ---------- отправка ----------
-const done = res => { if (res && res.err) { toast(res.err); return false; } refresh(); const b = $('#msgs'); if (b) b.scrollTop = b.scrollHeight; return true; };
+const done = res => { if (res && res.err) { toast(res.err, 'err'); return false; } refresh(); const b = $('#msgs'); if (b) b.scrollTop = b.scrollHeight; return true; };
 async function sendText() {
   const t = $('#c-txt'), txt = t.value.trim(), id = S.chatSel; if (!txt) return;
   t.value = ''; t.style.height = 'auto'; if (S.chatBuf) delete S.chatBuf[id];
   if (!done(await H.chatSend(id, txt)) && !t.value) { t.value = txt; (S.chatBuf || (S.chatBuf = {}))[id] = txt; }
 }
 async function deliver(blob, o) {
-  const bad = o.kind === 'file' && H.checkFile ? H.checkFile(blob) : ''; if (bad) { toast(bad); return; }
-  done(await H.chatFile(o.r || S.chatSel, blob, o));
+  const bad = o.kind === 'file' && H.checkFile ? H.checkFile(blob) : ''; if (bad) { toast(bad, 'err'); return; }
+  const r = o.r || S.chatSel;
+  done(await H.chatFile(r, o.kind === 'voice' && H.mode === 'app' ? await wav(blob) : blob, o));
 }
 // Фото уменьшаем в браузере: быстрее уходит, и в файле не остаётся координат съёмки.
 async function sendPhoto(file) {
@@ -112,25 +116,39 @@ async function sendPhoto(file) {
     const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
     const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.82)); if (!blob) throw new Error();
     await deliver(blob, { kind: 'photo', name: 'фото.jpg', r });
-  } catch { toast('Не получилось открыть фото. Подойдут JPG, PNG или WEBP'); }
+  } catch { toast('Не получилось открыть фото. Подойдут JPG, PNG или WEBP', 'err'); }
 }
 
 // ---------- голосовые ----------
+// Chrome пишет голос в WebM, его открывает не каждый iPhone. WAV понимают все. Если перевести не вышло, уходит исходная запись.
+async function wav(blob) {
+  if (blob.type === 'audio/mp4') return blob;
+  try {
+    const rate = 16000, a = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await blob.arrayBuffer()), n = a.length;
+    const ch = Array.from({ length: a.numberOfChannels }, (_, i) => a.getChannelData(i)), v = new DataView(new ArrayBuffer(44 + n * 2));
+    const str = (at, t) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+    str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) { const x = ch.reduce((sum, c) => sum + c[i], 0) / ch.length; v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 32767, true); }
+    return n ? new Blob([v], { type: 'audio/wav' }) : blob;
+  } catch { return blob; }
+}
+const MIC = { NotFoundError: 'Микрофон не найден', NotReadableError: 'Микрофон занят другой программой' };
 let rec = null;
 const bar = on => { const a = $('#say'), b = $('#recbar'); if (a) a.hidden = on; if (b) b.hidden = !on; };
 async function startRec() {
   if (rec) return;
-  if (!navigator.mediaDevices || !window.MediaRecorder) { toast('Этот браузер не умеет записывать голос'); return; }
+  if (!navigator.mediaDevices || !window.MediaRecorder) { toast('Здесь микрофон недоступен. Откройте сайт в Chrome или Safari, а не внутри Telegram', 'err'); return; }
   const me = rec = { r: S.chatSel, parts: [] };
-  try { me.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { rec = null; toast(e && e.name === 'NotFoundError' ? 'Микрофон не найден' : 'Разрешите доступ к микрофону в браузере'); return; }
+  try { me.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { rec = null; toast(MIC[e && e.name] || 'Разрешите сайту доступ к микрофону в настройках браузера', 'err'); return; }
   const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t));
-  me.mr = new MediaRecorder(me.stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 32000 });
+  try { me.mr = new MediaRecorder(me.stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 32000 }); } catch { me.stream.getTracks().forEach(t => t.stop()); rec = null; toast('Этот браузер не умеет записывать голос', 'err'); return; }
   me.mr.ondataavailable = e => { if (e.data.size) me.parts.push(e.data); };
   me.mr.onstop = () => {
     clearInterval(me.timer); me.stream.getTracks().forEach(t => t.stop()); rec = null; bar(false);
     if (!me.ok) return;
     const blob = new Blob(me.parts, { type: (me.mr.mimeType || 'audio/webm').split(';')[0] });
-    if (blob.size) deliver(blob, { kind: 'voice', name: 'голосовое', dur: Math.max(1, Math.round(me.len)), r: me.r }); else toast('Запись пустая, попробуйте ещё раз');
+    if (blob.size) deliver(blob, { kind: 'voice', name: 'голосовое', dur: Math.max(1, Math.round(me.len)), r: me.r }); else toast('Запись пустая, попробуйте ещё раз', 'err');
   };
   me.t0 = Date.now(); me.len = 0; me.mr.start(500); bar(true); $('#rectime').textContent = '0:00';
   me.timer = setInterval(() => {
@@ -149,7 +167,7 @@ function play(id) {
   if (!au || auId !== id) { if (au) au.pause(); au = new Audio(H.fileUrl(m.f)); auId = id; }
   const a = au, len = m.f.dur || 1, show = on => { const b = btn(); if (!b) return; b.textContent = on ? '❚❚' : '▶'; const k = a.ended ? 0 : a.currentTime / len * 26; b.nextElementSibling.querySelectorAll('i').forEach((x, i) => x.classList.toggle('on', i < k)); };
   a.ontimeupdate = () => show(!a.paused); a.onpause = a.onended = () => show(false); a.onplay = () => show(true);
-  a.play().catch(() => toast('Не получилось воспроизвести запись'));
+  a.play().catch(e => { if (e.name !== 'AbortError') toast('Не получилось воспроизвести запись', 'err'); });
 }
 function zoom(url) {
   const d = document.createElement('dialog'); d.className = 'zoom'; d.innerHTML = '<img alt="Фото"><button class="btn" autofocus>Закрыть</button>';
@@ -157,7 +175,7 @@ function zoom(url) {
 }
 
 export const actions = {
-  goChat: v => { S.chatSel = v; S.view = 'chat'; render(); window.scrollTo({ top: 0 }); },
+  goChat: v => { toastOff(); S.chatSel = v; S.view = 'chat'; render(); window.scrollTo({ top: 0 }); },
   chatSel: v => { S.chatSel = v; S.tzNote = null; render(); },
   tzSend: v => run('tzSend', v, {}, () => { S.chatSel = v; S.view = 'chat'; }),
   tzOk: v => run('tzOk', v),

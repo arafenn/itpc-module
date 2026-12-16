@@ -1,0 +1,87 @@
+/* Плавность. Отключается вместе с анимациями системы: общее правило стоит в portal.css */
+.btn,.tbtn,.co-btn,.seg button,.tog button,.stars button,.ib,.item,.tile,.dlg button,.side button,.cd,.ask a,.status,.chip,.vo button,.pick button{transition:background-color .2s,border-color .2s,color .2s,box-shadow .25s,transform .2s cubic-bezier(.2,.75,.25,1),opacity .2s}
+.fld input,.fld select,.fld textarea,.say textarea,.radios label{transition:border-color .2s,background-color .2s,box-shadow .2s}
+.btn:not([disabled]):hover,.tbtn:hover,.co-btn:hover{transform:translateY(-2px);box-shadow:0 8px 18px -10px #0C122255}
+.btn:not([disabled]):active,.tbtn:active,.co-btn:active,.stars button:active,.ib:active,.tog button:active{transform:scale(.96);box-shadow:none}
+.tile:hover,.item:hover,a.cd:hover,.cd.flat:hover{transform:translateY(-4px);box-shadow:0 16px 30px -20px #0C122288}
+.stars button:hover{transform:translateY(-3px) scale(1.06)}
+.vo button:hover{transform:scale(1.1)}
+.ask a:hover{transform:translateX(6px)}
+.cd .ic svg{transition:transform .35s cubic-bezier(.2,.75,.25,1)}.cd:hover .ic svg{transform:scale(1.16) rotate(-5deg)}
+.ar{transition:transform .25s}a:hover>.ar,.cd:hover .more .ar{transform:translateX(6px)}
+.mark svg path{stroke-dasharray:40;animation:draw 1s .15s cubic-bezier(.4,0,.2,1) backwards}
+@keyframes draw{from{stroke-dashoffset:40}to{stroke-dashoffset:0}}
+
+/* вкладки портала: подложка отдельным слоем, чтобы она могла переезжать */
+@media(min-width:761px){.side button{position:relative;isolation:isolate}.side button:hover{transform:translateX(3px)}.side button[aria-current=page]{background:none;transform:none}.side button[aria-current=page]::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:8px;background:var(--acc-bg)}}
+.log li.fresh{animation:fl 1.6s ease-out,slip .45s cubic-bezier(.2,.75,.25,1)}
+@keyframes slip{from{opacity:0;transform:translateX(22px)}}
+.st.now .dot{animation:halo 2.2s ease-in-out infinite}
+@keyframes halo{50%{box-shadow:0 0 0 8px #1660E81c}}
+.login .panel{animation:up .55s cubic-bezier(.2,.75,.25,1)}
+@keyframes up{from{opacity:0;transform:translateY(26px)}}
+.tour{animation:tin .45s cubic-bezier(.2,.75,.25,1)}@keyframes tin{from{transform:translateY(100%)}}
+.tour::before{content:"";position:absolute;left:0;top:-2px;width:100%;height:3px;background:var(--nacc);transform:scaleX(var(--p,0));transform-origin:left;transition:transform .7s cubic-bezier(.2,.75,.25,1)}
+.zoom[open]{animation:zin .28s cubic-bezier(.2,.75,.25,1)}.zoom[open]::backdrop{animation:fade .28s}
+@keyframes zin{from{opacity:0;transform:scale(.88)}}@keyframes fade{from{opacity:0}}
+.rec:not([hidden]){animation:up .25s ease-out}
+
+/* главная */
+.top{transition:box-shadow .3s}.top.lift{box-shadow:0 10px 26px -20px #0C1222AA}
+.co-nav a{position:relative}.co-nav a::after{content:"";position:absolute;left:0;right:0;bottom:3px;height:2px;border-radius:2px;background:var(--acc);transform:scaleX(0);transform-origin:left;transition:transform .28s cubic-bezier(.2,.75,.25,1)}.co-nav a:hover::after{transform:scaleX(1)}
+.co-hero{position:relative;overflow:hidden}.co-hero .wrap{position:relative;z-index:1}
+.co-hero::before,.co-hero::after{content:"";position:absolute;width:620px;height:620px;border-radius:50%;pointer-events:none;will-change:transform}
+.co-hero::before{right:-120px;top:-240px;background:radial-gradient(closest-side,#1660E84d,transparent);animation:drift 16s ease-in-out infinite alternate}
+.co-hero::after{left:-200px;bottom:-340px;background:radial-gradient(closest-side,#5B3CF047,transparent);animation:drift 21s ease-in-out infinite alternate-reverse}
+@keyframes drift{to{transform:translate(-130px,90px) scale(1.2)}}
+.status{animation:float 6.5s 1.8s ease-in-out infinite}@keyframes float{50%{translate:0 -9px}}
+.live i{animation:ping 2s ease-out infinite}@keyframes ping{from{box-shadow:0 0 0 0 #3DDC9780}to{box-shadow:0 0 0 10px transparent}}
+.way li i{transition:transform .25s,background-color .25s,color .25s}.way li:hover i{transform:translateY(-4px);background:var(--acc);color:#fff}
+
+/* переход между страницами сайта: шапка стоит на месте, содержимое сменяется */
+/* само разрешение на переход стоит в начале каждой страницы: отсюда Chrome читает его не всегда */
+.top{view-transition-name:head}
+::view-transition-old(root){animation:vout .2s ease-in both}::view-transition-new(root){animation:vin .4s .06s cubic-bezier(.2,.75,.25,1) both}
+@media(prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+@keyframes vout{to{opacity:0;transform:translateY(-12px)}}@keyframes vin{from{opacity:0;transform:translateY(22px)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* живые точки */
+.co-hero.has-dots{background-image:none}.has-dots{position:relative;overflow:hidden}.has-dots>*:not(.dots){position:relative;z-index:1}
+.dots{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+
+/* заголовки: Unbounded широкий, поэтому кегль меньше, а жирность мягче */
+h1,h2,h3{letter-spacing:-.03em}h2{font-size:21px;line-height:1.25}h3{font-size:15.5px;line-height:1.3}
+.brand b{font-size:19px;letter-spacing:-.02em}
+.co-hero h1{font-size:clamp(30px,4.1vw,50px);font-weight:600;letter-spacing:-.045em;line-height:1.16}
+.co h2{font-size:clamp(24px,3.1vw,38px);font-weight:600;letter-spacing:-.045em;line-height:1.2}
+.co h3{font-size:16.5px;font-weight:500;line-height:1.35}.way h3{font-size:14.5px}.no+h3{font-size:25px;font-weight:600}.ask h3{font-size:19px}
+.nums dt{font-size:24px;font-weight:600}.tile b{font-size:31px;font-weight:600}
+@media(max-width:620px){.co-hero h1{font-size:29px}.nums dt{font-size:19px}.tile b{font-size:22px}}
+
+/* уведомления: крупнее, с рамкой, вверху по центру */
+.toast{top:84px;bottom:auto;display:flex;align-items:center;gap:12px;background:#fff;color:var(--ink);border:2px solid var(--ok);border-radius:14px;padding:12px 18px 12px 12px;font-size:16px;font-weight:600;line-height:1.35;box-shadow:0 22px 48px -14px #0C122266,0 0 0 5px #0B7A4517;max-width:min(94vw,600px);z-index:30}
+.toast>i{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--ok);color:#fff;font-style:normal;font-weight:700;flex:none}
+.toast.err{border-color:var(--err);box-shadow:0 22px 48px -14px #0C122266,0 0 0 5px #B4232317}.toast.err>i{background:var(--err)}
+.toast.msg{border-color:var(--acc);box-shadow:0 22px 48px -14px #0C122266,0 0 0 5px #1660E81c}.toast.msg>i{background:#E5202B;width:14px;height:14px;border-radius:50%;margin:0 4px;animation:dot 1.5s ease-out infinite}
+.toast .btn{min-height:38px;padding:6px 14px;font-size:14.5px;flex:none}
+body:has(.conv) .toast{top:84px}
+.ntf{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ntf li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:13px 16px;font-size:15.5px}
+.ntf li.new{border-color:var(--acc);background:var(--acc-bg);font-weight:500;box-shadow:inset 4px 0 0 var(--acc)}
+.ntf li.new .chip{background:#E5202B;color:#fff;border-color:transparent}.ntf time{color:var(--mut);font:500 12.5px/1.4 var(--mono)}
+
+/* новое сообщение: красная отметка */
+.side em.hot,.side [aria-current=page] em.hot,.dlg em,.bell i{background:#E5202B;color:#fff;border-radius:99px;min-width:22px;text-align:center;font-weight:700;animation:dot 1.5s ease-out infinite}
+.bell i{border:2px solid #fff;min-width:23px;height:23px;top:-10px;right:-10px}
+@keyframes dot{from{box-shadow:0 0 0 0 #E5202B99}to{box-shadow:0 0 0 11px transparent}}
+.bell{border-width:1.5px;border-color:var(--line2)}
+/* рамки в портале чуть темнее, чтобы блоки было видно на проекторе */
+.shell{--line:#CBC6B8}
+/* вход: поле точек на весь экран, форма посередине */
+.login{max-width:none;margin:0;min-height:calc(100vh - 72px);display:grid;align-items:center;justify-items:center;padding:32px 16px}.login[hidden]{display:none}.login .panel{width:min(440px,100%);box-shadow:0 30px 60px -36px #0C122288}
+.srv .panel{align-content:start}.srv .chip{align-self:start;justify-self:start}
+/* широкие цифры показателей помещаются в свою колонку */
+.kpi{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 108px}.kpi .v{font-size:19px;letter-spacing:-.04em}
+.sla .big{font-size:19px}.logcol .hd{flex-wrap:nowrap;align-items:baseline}.logcol h3{font-size:14.5px}.logcol .sub{font-size:13px;white-space:nowrap}
+@media(max-width:600px){.kpi{grid-template-columns:minmax(0,1fr) 96px}.kpi .v{font-size:17px}}

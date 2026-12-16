@@ -4,6 +4,7 @@ import * as R from './rules.js';
 import * as P from './portal.js';
 import * as T from './team.js';
 import * as C from './chat.js';
+import * as M from './motion.js';
 const { esc, fd, ft, fdt, pd, pl, pct, dur, lines, SLA, TYPES, PMS, ST, SHORT, KIT, FIELDS, LABELS, HINT, DAYS } = R;
 
 export let S; export let H;
@@ -21,7 +22,12 @@ export function log(who, txt, clientNote, inner) {
   renderLog(); renderTop();
 }
 let toastT;
-export function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3800); }
+// kind: ok, err или msg. У нового сообщения есть кнопка, которая открывает чат.
+export function toast(t, kind = 'ok', chat) {
+  const el = $('#toast'); el.className = 'toast ' + kind; el.innerHTML = `<i aria-hidden="true">${{ ok: '✓', err: '!', msg: '' }[kind]}</i><span>${esc(t)}</span>${chat ? `<button class="btn pri" data-a="goChat" data-v="${esc(chat)}">Открыть</button>` : ''}`;
+  el.setAttribute('role', kind === 'err' ? 'alert' : 'status'); el.hidden = false; M.toastIn(el); clearTimeout(toastT); toastT = setTimeout(() => M.toastOut(el, () => { el.hidden = true; }), chat ? 8000 : 4200);
+}
+export const toastOff = () => { clearTimeout(toastT); $('#toast').hidden = true; };
 export const flash = sel => { const el = $(sel); if (el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } };
 const then = (x, f) => (x && typeof x.then === 'function' ? x.then(f) : f(x));
 
@@ -49,7 +55,7 @@ export function submitNew() {
   const bad = FIELDS.filter(f => check(f));
   return then(H.create(S.draft, bad), res => {
     if (!res || res.err || res.errors) {
-      if (bad.length) flash('#sumBox'); else if (res) toast(res.err || Object.values(res.errors)[0]);
+      if (bad.length) flash('#sumBox'); else if (res) toast(res.err || Object.values(res.errors)[0], 'err');
       return null;
     }
     S.made = res.id; S.sel = res.id;
@@ -240,6 +246,7 @@ const TABS = {
   manager: [['mod', 'Модерация'], ['team', 'Команда'], ['list', 'Все заявки'], ['act', 'Передача и акт'], ['kpi', 'Показатели']],
   admin: [['mod', 'Модерация'], ['team', 'Команда'], ['list', 'Все заявки'], ['uat', 'Приёмка (UAT)'], ['act', 'Передача и акт'], ['kpi', 'Показатели']],
 };
+const TITLE = document.title;
 const tabs = () => TABS[S.role];
 const cabinet = () => [...P.portalViews(S), ['chat', 'Чат', C.vChat, C.afterChat], ...(H.extraViews ? H.extraViews() : [])];
 const V = { new: vNew, list: vList, mod: vMod, team: T.vTeam, uat: vUat, act: vAct, kpi: vKpi };
@@ -250,8 +257,10 @@ export function renderTop() {
   const bell = $('#bell'); if (bell) bell.hidden = S.role !== 'client';
   const p = $('#pause'); if (p) p.textContent = S.paused ? 'Пуск' : 'Пауза';
   const L = mine(), cnt = { list: L.filter(r => r.stage < 6).length, mod: S.reqs.filter(r => r.stage === 0 && !r.returned).length, uat: L.filter(r => r.stage === 4).length, act: L.filter(r => r.stage === 5).length, chat: C.unreadAll(), team: S.reqs.reduce((n, r) => n + T.jobsOf(r).filter(j => j.st !== 'done').length, 0) };
-  const link = ([k, t]) => `<button data-a="go" data-v="${k}" ${S.view === k ? 'aria-current="page"' : ''}><span>${t}</span>${cnt[k] ? `<em>${cnt[k]}</em>` : ''}</button>`;
-  $('#nav').innerHTML = `<p class="sidecap">Личный кабинет</p>${cabinet().map(link).join('')}<p class="sidecap mod">Модуль сдачи IT-решений</p>${tabs().map(link).join('')}`;
+  const link = ([k, t]) => `<button data-a="go" data-v="${k}" ${S.view === k ? 'aria-current="page"' : ''}><span>${t}</span>${cnt[k] ? `<em${k === 'chat' ? ' class="hot"' : ''}>${cnt[k]}</em>` : ''}</button>`;
+  document.title = `${cnt.chat ? `(${cnt.chat}) ` : ''}${TITLE}`;
+  const nav = $('#nav'), html = `<p class="sidecap">Личный кабинет</p>${cabinet().map(link).join('')}<p class="sidecap mod">Модуль сдачи IT-решений</p>${tabs().map(link).join('')}`;
+  if (nav.drawn !== html) { const from = M.navFrom(nav); nav.innerHTML = nav.drawn = html; M.navTo(nav, from); }
 }
 export const refreshChat = () => C.refresh();
 export function renderLog() {
@@ -264,10 +273,11 @@ export function renderLog() {
 export function render() {
   if (![...cabinet(), ...tabs()].some(v => v[0] === S.view)) S.view = 'home';
   renderTop();
-  const extra = cabinet().find(v => v[0] === S.view);
-  $('#view').innerHTML = extra ? extra[2]() : (V[S.view] || vList)();
+  const extra = cabinet().find(v => v[0] === S.view), view = $('#view'); M.before(view);
+  view.innerHTML = extra ? extra[2]() : (V[S.view] || vList)();
   if (extra && extra[3]) extra[3]();
   if (S.view === 'new') afterNew();
+  M.after(view, S.role + S.view, [...cabinet(), ...tabs()].findIndex(v => v[0] === S.view), { list: S.sel, chat: S.chatSel, uat: S.uatSel, act: S.actSel }[S.view]);
   renderLog();
 }
 export function liveSla() {
@@ -280,7 +290,7 @@ export const clockText = (label, d) => `${label}: ${DAYS[d.getDay()]} ${fd(d)}, 
 // Результат действия: { err, field } или { toast }. В демо он приходит сразу, в рабочей версии через сервер.
 export function run(name, id, p, after) {
   return then(H.act(name, id, p), res => {
-    if (!res || res.err) { if (res && res.err) toast(res.err); render(); return null; }
+    if (!res || res.err) { if (res && res.err) toast(res.err, 'err'); render(); return null; }
     if (after) after(res);
     if (res.toast) toast(res.toast);
     render(); return res;

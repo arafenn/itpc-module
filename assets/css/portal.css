@@ -1,5 +1,5 @@
 /* Стили модуля из prototype/index.html */
-:root{color-scheme:light;--bg:#F3F2EE;--surf:#FFFFFF;--surf2:#F8F7F4;--sunk:#E9E7E0;--ink:#0C1222;--mut:#4A5166;--line:#DEDBD2;--line2:#7D8395;--acc:#1660E8;--acc-h:#0F4FC4;--acc-ink:#0F4FC4;--acc-bg:#E3ECFF;--vio:#5B3CF0;--vio-h:#4728D6;--vio-bg:#ECE8FF;--ok:#0B7A45;--ok-bg:#DFF5E8;--warn:#9A4D00;--warn-bg:#FCEFD9;--err:#BF2626;--err-bg:#FDE6E6;--top:#0B1020;--topink:#EEF1F7;--night2:#151C33;--nline:#2A3350;--nmut:#9AA4C0;--nacc:#6AAAFF;--nok:#4CD98B;--head:Geologica,Onest,system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+:root{color-scheme:light;--bg:#F3F2EE;--surf:#FFFFFF;--surf2:#F8F7F4;--sunk:#E9E7E0;--ink:#0C1222;--mut:#4A5166;--line:#DEDBD2;--line2:#7D8395;--acc:#1660E8;--acc-h:#0F4FC4;--acc-ink:#0F4FC4;--acc-bg:#E3ECFF;--vio:#5B3CF0;--vio-h:#4728D6;--vio-bg:#ECE8FF;--ok:#0B7A45;--ok-bg:#DFF5E8;--warn:#9A4D00;--warn-bg:#FCEFD9;--err:#BF2626;--err-bg:#FDE6E6;--top:#0B1020;--topink:#EEF1F7;--night2:#151C33;--nline:#2A3350;--nmut:#9AA4C0;--nacc:#6AAAFF;--nok:#4CD98B;--head:Unbounded,Onest,system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0}

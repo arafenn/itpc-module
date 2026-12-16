@@ -2,6 +2,7 @@
 import * as R from './rules.js';
 import { emptyData, DEMO_CLIENT, DEMO_START } from './seed.js';
 import * as U from './ui.js';
+import { swap } from './motion.js';
 const { $ } = U;
 
 const cal = R.calendar(R.DEFAULT_HOLIDAYS);
@@ -123,7 +124,7 @@ async function runTour() {
     ['Оценка сохранена, показатели качества пересчитаны', () => { U.A.csat(); act('manager', 'kpi'); U.render(); }],
   ];
   for (let i = 0; i < steps.length; i++) {
-    $('#tourTxt').innerHTML = `<b>Шаг ${i + 1} из ${steps.length}</b>${R.esc(steps[i][0])}`;
+    $('#tourTxt').innerHTML = `<b>Шаг ${i + 1} из ${steps.length}</b>${R.esc(steps[i][0])}`; swap($('#tourTxt')); $('#tour').style.setProperty('--p', (i + 1) / steps.length);
     await hold(i ? 2600 : 900); if (!live()) return;
     if (i) S.now = new Date(S.now.getTime() + 6 * 60000);
     steps[i][1](); U.renderTop(); window.scrollTo({ top: 0, behavior: 'smooth' });
