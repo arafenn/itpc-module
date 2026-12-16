@@ -22,7 +22,9 @@ export const DAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
 export const DEFAULT_HOLIDAYS = ['2026-12-16', '2027-01-01', '2027-01-02', '2027-01-07'];
 export const SLA = { 'Низкий': 16, 'Средний': 8, 'Высокий': 4, 'Критический': 1 };
 export const TYPES = ['Новое решение', 'Доработка', 'Интеграция', 'Сопровождение'];
-export const PMS = ['Арафат', 'Антоний', 'Арсений'];
+// Кто есть кто: клиент подаёт заявки, менеджер принимает и ведёт, суперадмин видит всё.
+export const TEAM = { client: 'Арсений', manager: 'Антоний', admin: 'Арафат' };
+export const PMS = [TEAM.manager];
 export const ST = [
   ['Модерация', 'менеджер проверяет заявку'], ['ТЗ и чек-лист', 'ТЗ по ГОСТ 34.602-2020'], ['Разработка', 'спринты Scrum'],
   ['Тестирование', 'конвейер GitLab CI/CD'], ['Приёмка (UAT)', 'проверка с клиентом'], ['Передача и акт', 'документы, код, акт'], ['Сопровождение', 'обращения по SLA'],
@@ -117,9 +119,10 @@ export const ACTIONS = {
   accept: { roles: MGR, run(r, p, c) {
     if (r.stage !== 0 || r.returned) return fail('Заявка уже не на модерации');
     if (modChecks(r, c.cal).some(x => x[1] === false)) return fail('Принять нельзя: заявка не прошла проверку');
-    if (!PMS.includes(p.pm)) return fail('Выберите руководителя проекта', 'pm');
+    const pm = p.pm || (PMS.length === 1 ? PMS[0] : '');
+    if (!PMS.includes(pm)) return fail('Выберите руководителя проекта', 'pm');
     const cm = String(p.cm || '').trim();
-    r.pm = p.pm; r.stage = 1; r.sla.met = c.cal.workMin(c.now, r.sla.due) >= 0;
+    r.pm = pm; r.stage = 1; r.sla.met = c.cal.workMin(c.now, r.sla.due) >= 0;
     return { hist: [`Модерация пройдена, назначен РП ${r.pm}${cm ? '. Комментарий: ' + cm : ''}`], log: [{ who: 'Менеджер', txt: `${r.id} принята в работу, назначен РП ${r.pm}. SLA первого ответа ${r.sla.met ? 'выполнен' : 'нарушен'}`, notify: true }], toast: `${r.id} принята в работу` };
   } },
   ret: { roles: MGR, run(r, p, c) {

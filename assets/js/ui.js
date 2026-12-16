@@ -131,7 +131,7 @@ function vList() {
   if (!L.find(r => r.id === S.sel)) S.sel = L[0] && L[0].id;
   const r = byId(S.sel);
   return `<div class="stack">
-  <div class="hd"><div><h2>${isM() ? 'Все заявки' : 'Мои заявки'}</h2><p class="sub">${isM() ? 'Менеджер видит заявки всех клиентов' : 'Клиент видит только заявки своей компании: ' + esc(S.client)}</p></div><span class="chip">${L.length} ${pl(L.length, 'заявка', 'заявки', 'заявок')}</span></div>
+  <div class="hd"><div><h2>${isM() ? 'Все заявки' : 'Мои заявки'}</h2><p class="sub">${isM() ? 'Здесь заявки всех клиентов' : 'Клиент видит только заявки своей компании: ' + esc(S.client)}</p></div><span class="chip">${L.length} ${pl(L.length, 'заявка', 'заявки', 'заявок')}</span></div>
   <div class="panel"><h3 style="margin-bottom:12px">Сколько заявок на каждом этапе</h3>${routeHTML(null, counts)}</div>
   <div class="grid2 split">
     <div class="list">${L.map(x => `<button class="item" data-a="sel" data-v="${x.id}" aria-current="${x.id === S.sel}"><span><b>${x.id}</b> ${esc(x.title)}<br><small>${isM() ? esc(x.client) + ', ' : ''}срок ${fd(pd(x.due))}</small></span><span>${stageChip(x)}</span></button>`).join('')}</div>
@@ -167,15 +167,17 @@ function cardHTML(r) {
   <div style="margin-top:14px">${act}</div>
   <h3 style="margin:18px 0 6px">История заявки</h3><ul class="hist">${r.hist.slice().reverse().map(h => `<li><time>${fdt(h[0])}</time><span>${esc(h[1])}</span></li>`).join('')}</ul></div>`;
 }
+// Менеджер один, поэтому он выбран сразу.
+const pmOf = m => m.pm || (PMS.length === 1 ? PMS[0] : '');
 function vMod() {
   const Q = S.reqs.filter(r => r.stage === 0 && !r.returned);
   return `<div class="stack"><div class="hd"><div><h2>Модерация заявок</h2><p class="sub">Менеджер проверяет полноту заявки, назначает руководителя проекта или возвращает на уточнение</p></div><span class="chip ${Q.length ? 'warn' : 'ok'}">в очереди: ${Q.length}</span></div>
   ${Q.length ? Q.map(r => { const C = R.modChecks(r, S.cal), fail = C.some(c => c[1] === false), m = S.mod[r.id] || {}; return `<div class="panel" id="m-${r.id}"><div class="hd"><div><p class="sub">${r.id}, ${esc(r.client)}, создана ${fdt(r.created)}</p><h3 style="font-size:19px">${esc(r.title)}</h3></div><span class="chip">${esc(r.type)}, ${r.prio.toLowerCase()} приоритет</span></div>
     <div class="grid2"><div>${slaHTML(r)}<ul class="checks">${C.map(c => `<li class="${c[1] === false ? 'no' : c[1] === null ? 'opt' : ''}">${esc(c[0])}</li>`).join('')}</ul>
     <p class="sub" style="margin-top:8px">Требования: ${r.reqs.map((x, i) => `Т-${i + 1} ${esc(x.t)}`).join('; ')}</p></div>
-    <div><div class="fld"><label id="pm-${r.id}">Руководитель проекта</label><div class="pick" role="group" aria-labelledby="pm-${r.id}">${PMS.map(p => `<button type="button" data-a="pm" data-v="${r.id}" data-p="${p}" aria-pressed="${m.pm === p}">${P.face(p)}${p}</button>`).join('')}</div><p class="msg">${fail ? 'Принять нельзя: заявка не прошла проверку' : 'Нужен, чтобы принять заявку'}</p></div>
+    <div><div class="fld"><label id="pm-${r.id}">Руководитель проекта</label><div class="pick" role="group" aria-labelledby="pm-${r.id}">${PMS.map(p => `<button type="button" data-a="pm" data-v="${r.id}" data-p="${p}" aria-pressed="${pmOf(m) === p}">${P.face(p)}${p}</button>`).join('')}</div><p class="msg">${fail ? 'Принять нельзя: заявка не прошла проверку' : ''}</p></div>
     <div class="fld ${m.bad ? 'bad' : ''}" id="wc-${r.id}"><label for="cm-${r.id}">Комментарий клиенту</label><textarea id="cm-${r.id}" data-cm="${r.id}" style="min-height:70px" placeholder="${fail ? 'Что уточнить: например, добавьте требования и перенесите срок' : 'Необязательно'}">${esc(m.cm || '')}</textarea><p class="msg">${m.bad ? 'Чтобы вернуть заявку, напишите, что уточнить (от 10 символов)' : ''}</p></div>
-    <div class="row"><button class="btn okb" data-a="accept" data-v="${r.id}" ${fail || !m.pm ? 'disabled' : ''}>Принять в работу</button><button class="btn" data-a="ret" data-v="${r.id}">Вернуть на уточнение</button></div></div></div></div>`; }).join('') : '<div class="panel empty">Очередь пуста: все заявки обработаны</div>'}
+    <div class="row"><button class="btn okb" data-a="accept" data-v="${r.id}" ${fail || !pmOf(m) ? 'disabled' : ''}>Принять в работу</button><button class="btn" data-a="ret" data-v="${r.id}">Вернуть на уточнение</button></div></div></div></div>`; }).join('') : '<div class="panel empty">Очередь пуста: все заявки обработаны</div>'}
   </div>`;
 }
 function vUat() {
@@ -228,18 +230,18 @@ function vKpi() {
 }
 
 // ---------- отрисовка ----------
-// У клиента и менеджера свои вкладки модуля.
+// У клиента и менеджера свои вкладки модуля, суперадмин видит все.
 const TABS = {
   client: [['new', 'Новая заявка'], ['list', 'Мои заявки'], ['uat', 'Приёмка (UAT)'], ['act', 'Акт и оценка']],
   manager: [['mod', 'Модерация'], ['list', 'Все заявки'], ['act', 'Передача и акт'], ['kpi', 'Показатели']],
+  admin: [['mod', 'Модерация'], ['list', 'Все заявки'], ['uat', 'Приёмка (UAT)'], ['act', 'Передача и акт'], ['kpi', 'Показатели']],
 };
-const tabs = () => TABS[isM() ? 'manager' : 'client'];
+const tabs = () => TABS[S.role];
 const cabinet = () => [...P.portalViews(S), ...(H.extraViews ? H.extraViews() : [])];
 const V = { new: vNew, list: vList, mod: vMod, uat: vUat, act: vAct, kpi: vKpi };
 export function renderTop() {
   const d = S.now, c = $('#clock'); if (c) c.textContent = H.clockText(d);
-  const rc = $('#r-client'), rm = $('#r-manager');
-  if (rc) { rc.setAttribute('aria-pressed', S.role === 'client'); rm.setAttribute('aria-pressed', S.role === 'manager'); }
+  document.querySelectorAll('[data-a=role]').forEach(b => b.setAttribute('aria-pressed', S.role === b.dataset.v));
   const b = $('#bellN'); if (b) { b.hidden = !S.notif || S.role !== 'client'; b.textContent = S.notif; }
   const bell = $('#bell'); if (bell) bell.hidden = S.role !== 'client';
   const p = $('#pause'); if (p) p.textContent = S.paused ? 'Пуск' : 'Пауза';
@@ -282,12 +284,12 @@ function run(name, id, p, after) {
 export const A = {
   go: v => { S.view = v; S.made = v === 'new' ? S.made : null; render(); window.scrollTo({ top: 0 }); },
   focus: v => { const el = $('#f-' + v); if (el) el.focus(); },
-  sample: () => { Object.assign(S.draft, { contact: 'Сейтова Мадина', email: 'm.seitova@kaspiy-log.kz', phone: '+7 701 555 20 14', title: 'Мобильный кабинет водителя', type: 'Новое решение', reqs: 'Список рейсов водителя на неделю\nОтметка прибытия и отгрузки с фото\nОбмен данными с 1С каждые 15 минут\nУведомление диспетчеру о задержке рейса', due: fd(S.cal.addWork(S.now, 20)), agree: true }); S.touched = {}; FIELDS.forEach(f => { S.touched[f] = true; }); render(); },
+  sample: () => { Object.assign(S.draft, { contact: 'Арсений', email: 'arseniy@kaspiy-log.kz', phone: '+7 701 555 20 14', title: 'Мобильный кабинет водителя', type: 'Новое решение', reqs: 'Список рейсов водителя на неделю\nОтметка прибытия и отгрузки с фото\nОбмен данными с 1С каждые 15 минут\nУведомление диспетчеру о задержке рейса', due: fd(S.cal.addWork(S.now, 20)), agree: true }); S.touched = {}; FIELDS.forEach(f => { S.touched[f] = true; }); render(); },
   open: v => { S.sel = v; S.view = 'list'; S.made = null; render(); },
   sel: v => { S.sel = v; render(); },
   goUat: v => { S.uatSel = v; S.view = 'uat'; render(); },
   goAct: v => { S.actSel = v; S.view = 'act'; render(); },
-  accept: v => { const m = S.mod[v] || {}; return run('accept', v, { pm: m.pm, cm: m.cm }, () => { delete S.mod[v]; }); },
+  accept: v => { const m = S.mod[v] || {}; return run('accept', v, { pm: pmOf(m), cm: m.cm }, () => { delete S.mod[v]; }); },
   ret: v => {
     const m = S.mod[v] || (S.mod[v] = {});
     if ((m.cm || '').trim().length < 10) { m.bad = true; render(); flash('#wc-' + v); return null; }

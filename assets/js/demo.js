@@ -86,11 +86,11 @@ async function runTour() {
   const act = (role, view) => { S.role = role; S.view = view; };
   const steps = [
     ['Клиент открывает форму новой заявки', () => { act('client', 'new'); U.render(); }],
-    ['Клиент вводит данные, часть из них с ошибками', () => { setVal('contact', 'Сейтова Мадина'); setVal('email', 'seitova.kaspiy-log.kz'); setVal('phone', '+7 701 555'); setVal('type', 'Интеграция'); setVal('title', 'Выгрузка накладных в 1С'); setVal('reqs', 'Накладные выгружаются в 1С автоматически\nОшибки'); setVal('due', R.fd(S.cal.addWork(S.now, 4))); }],
+    ['Клиент вводит данные, часть из них с ошибками', () => { setVal('contact', 'Арсений'); setVal('email', 'arseniy.kaspiy-log.kz'); setVal('phone', '+7 701 555'); setVal('type', 'Интеграция'); setVal('title', 'Выгрузка накладных в 1С'); setVal('reqs', 'Накладные выгружаются в 1С автоматически\nОшибки'); setVal('due', R.fd(S.cal.addWork(S.now, 4))); }],
     ['Модуль проверяет поля и показывает, что исправить', () => { U.submitNew(); }],
-    ['Клиент исправляет данные: модуль сразу подтверждает каждое поле', () => { setVal('email', 'm.seitova@kaspiy-log.kz'); setVal('phone', '+7 701 555 20 14'); setVal('reqs', 'Накладные выгружаются в 1С автоматически\nЖурнал ошибок выгрузки с повторной отправкой\nОтчёт по выгруженным накладным за день'); setVal('due', R.fd(S.cal.addWork(S.now, 15))); const a = $('#f-agree'); a.checked = true; a.dispatchEvent(new Event('input', { bubbles: true })); R.FIELDS.forEach(f => { S.touched[f] = true; U.paintField(f); }); U.paintSum(); }],
+    ['Клиент исправляет данные: модуль сразу подтверждает каждое поле', () => { setVal('email', 'arseniy@kaspiy-log.kz'); setVal('phone', '+7 701 555 20 14'); setVal('reqs', 'Накладные выгружаются в 1С автоматически\nЖурнал ошибок выгрузки с повторной отправкой\nОтчёт по выгруженным накладным за день'); setVal('due', R.fd(S.cal.addWork(S.now, 15))); const a = $('#f-agree'); a.checked = true; a.dispatchEvent(new Event('input', { bubbles: true })); R.FIELDS.forEach(f => { S.touched[f] = true; U.paintField(f); }); U.paintSum(); }],
     ['Заявка отправлена: модуль присвоил номер, собрал чек-лист и запустил таймер SLA', () => { id = U.submitNew(); }],
-    ['Менеджер ITPC видит заявку в очереди и выбирает руководителя проекта', () => { act('manager', 'mod'); S.mod[id] = { pm: 'Антоний', cm: '' }; U.render(); }],
+    ['Менеджер ITPC видит заявку в очереди на модерации', () => { act('manager', 'mod'); S.mod[id] = { pm: 'Антоний', cm: '' }; U.render(); }],
     ['Заявка прошла проверку, менеджер принимает её в работу', () => { U.A.accept(id); S.view = 'list'; S.sel = id; U.render(); }],
     ['ТЗ согласовано с клиентом, команда закрывает спринты разработки', () => { U.A.next(id); U.A.sprint(id); U.A.sprint(id); }],
     ['Конвейер CI/CD проверяет версию: тесты не прошли, клиенту она не уходит', () => { U.A.ci(id); }],

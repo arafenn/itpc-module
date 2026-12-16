@@ -1,9 +1,10 @@
 // Разделы личного кабинета вокруг модуля: главная, услуги, документы.
 // Общие для /portal (данные в браузере) и /app (данные с сервера).
-import { esc, fd, pd, pl, ST, KIT, PMS } from './rules.js';
+import { esc, fd, pd, pl, ST, KIT, TEAM } from './rules.js';
 
-// Значок руководителя проекта: у каждого свой цвет.
-export const face = name => `<span class="ava p${PMS.indexOf(name)}" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4.6"/><path d="M2.5 24c.4-6 4.3-9 9.5-9s9.1 3 9.5 9z"/></svg></span>`;
+// Значок человека: у каждого свой цвет.
+const FACES = [TEAM.admin, TEAM.manager, TEAM.client];
+export const face = name => `<span class="ava p${FACES.indexOf(name)}" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4.6"/><path d="M2.5 24c.4-6 4.3-9 9.5-9s9.1 3 9.5 9z"/></svg></span>`;
 
 // Услуги ITPC, подключённые у клиентов. Данные тестовые.
 const SERVICES = [
@@ -31,6 +32,7 @@ export function portalViews(S) {
       if (r.stage === 5 && KIT.every(k => r.kit[k[0]])) return [[r, 'Подписать акт', 'goAct', r.id]];
       return [];
     }
+    if (S.role === 'admin') return []; // суперадмин видит всё на доске, ход всегда за клиентом или менеджером
     if (r.stage === 0 && !r.returned) return [[r, 'Проверить заявку', 'go', 'mod']];
     if (r.stage === 5 && !KIT.every(k => r.kit[k[0]])) return [[r, 'Передать документы', 'goAct', r.id]];
     return [];
@@ -38,11 +40,12 @@ export function portalViews(S) {
   const active = reqs.filter(r => r.stage < 6);
 
   const card = (r, who) => `<button data-a="open" data-v="${r.id}"><span class="ttl"><b>${esc(r.title)}</b><span class="chip ${r.returned ? 'warn' : r.stage === 6 ? 'ok' : 'acc'}">${r.returned ? 'нужно уточнение' : r.stage === 6 ? 'Сдано' : ST[r.stage][0]}</span></span><span class="steps" aria-hidden="true">${ST.map((_, i) => `<i class="${i < r.stage || r.stage === 6 ? 'd' : i === r.stage ? 'n' : ''}"></i>`).join('')}</span><small>срок ${fd(pd(r.due))}</small>${who && r.pm ? `<span class="pm">${face(r.pm)}${esc(r.pm)}</span>` : ''}</button>`;
-  // Доска менеджера: у каждого руководителя своя колонка с проектами.
-  const board = () => `<div class="panel"><h3>Руководители проектов</h3><div class="board">${PMS.map(p => { const own = reqs.filter(r => r.pm === p); return `<section><div class="pmh">${face(p)}<span><b>${esc(p)}</b><small>${own.length} ${pl(own.length, 'проект', 'проекта', 'проектов')}</small></span></div><div class="prog one">${own.map(r => card(r)).join('')}</div></section>`; }).join('')}</div></div>`;
+  // Доска: за кем сейчас ход по каждой заявке.
+  const turn = r => (r.stage === 6 ? 'done' : r.returned || r.stage === 4 || (r.stage === 5 && KIT.every(k => r.kit[k[0]])) ? 'client' : 'manager');
+  const board = () => `<div class="panel"><h3>Чей сейчас ход</h3><div class="board">${[['client', TEAM.client, 'клиент'], ['manager', TEAM.manager, 'менеджер'], ['done', 'Сдано', '']].map(([k, name, role]) => { const own = reqs.filter(r => turn(r) === k), n = `${own.length} ${pl(own.length, 'заявка', 'заявки', 'заявок')}`; return `<section><div class="pmh">${k === 'done' ? '<span class="ava dn" aria-hidden="true">✓</span>' : face(name)}<span><b>${name}</b><small>${role ? role + ', ' : ''}${n}</small></span></div><div class="prog one">${own.map(r => card(r)).join('')}</div></section>`; }).join('')}</div></div>`;
 
   const home = () => `<div class="stack">
-    <div class="hd"><h2>${client ? esc(S.client) : 'Рабочее место ITPC'}</h2>${client ? '<button class="btn pri" data-a="go" data-v="new">Новая заявка</button>' : ''}</div>
+    <div class="hd"><h2>${client ? esc(S.client) : S.role === 'admin' ? 'Все проекты' : 'Рабочее место ITPC'}</h2>${client ? '<button class="btn pri" data-a="go" data-v="new">Новая заявка</button>' : ''}</div>
     <div class="tiles">
       <button class="tile" data-a="go" data-v="list"><b>${active.length}</b><span>${pl(active.length, 'заявка', 'заявки', 'заявок')} в работе</span></button>
       <button class="tile" data-a="go" data-v="srv"><b>${serv.length}</b><span>${pl(serv.length, 'услуга', 'услуги', 'услуг')}</span></button>
