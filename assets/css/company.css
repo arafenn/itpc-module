@@ -1,0 +1,75 @@
+/* Сайт компании ITPC: главная страница */
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+.co .top{position:sticky;top:0;z-index:10}
+.co-nav{display:flex;gap:4px 20px;margin-right:8px}
+.co-nav a{color:#D5DCE2;text-decoration:none;font-size:15px;padding:6px 0}
+.co-nav a:hover{color:#fff}
+.wrap{max-width:1180px;margin:0 auto}
+.co h2{font-size:clamp(25px,3.2vw,34px);letter-spacing:-.02em}
+
+/* первый экран */
+.co-hero{background:var(--top);color:var(--topink);overflow:hidden}
+.co-hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px;align-items:center;padding-block:56px 64px}
+.co-hero h1{font-size:clamp(33px,5.1vw,58px);font-weight:700;letter-spacing:-.03em;line-height:1.04;text-wrap:balance}
+.co-hero p{font-size:18px;color:#C3CDD6;margin-top:18px;max-width:44ch}
+.co-hero .row{margin-top:28px}
+.co-btn{display:inline-flex;align-items:center;min-height:50px;padding:12px 22px;border-radius:10px;font-size:16px;font-weight:600;text-decoration:none;border:1px solid #4A5A69;color:var(--topink)}
+.co-btn:hover{border-color:#8796A4}
+.co-btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.co-btn.pri:hover{filter:brightness(1.06)}
+.co a:focus-visible{outline:2px solid #F1C46E;outline-offset:3px;border-radius:6px}
+.co-hero svg{width:100%;height:auto;display:block}
+.led{animation:led 2.4s steps(1) infinite}
+.led.b{animation-delay:.8s}.led.c{animation-delay:1.5s}
+@keyframes led{0%,60%{opacity:1}61%,100%{opacity:.25}}
+
+/* секции */
+.co-sec{padding-block:64px 0}
+.co-sec h2{margin-bottom:24px}
+.serv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.serv a{display:flex;flex-direction:column;gap:10px;background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:22px 20px;color:inherit;text-decoration:none;transition:border-color .15s}
+.serv a:hover{border-color:var(--acc)}
+.serv svg{width:40px;height:40px;stroke:var(--acc);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.serv b{font-size:19px;font-weight:600;line-height:1.2}
+.serv ul{list-style:none;margin:0;padding:0;color:var(--mut);font-size:15px;line-height:1.75}
+
+.way{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));position:relative}
+.way::before{content:"";position:absolute;left:7%;right:7%;top:23px;height:4px;background:var(--line)}
+.way li{position:relative;text-align:center;font-weight:600;font-size:15px;line-height:1.25;padding:0 6px}
+.way i{display:grid;place-items:center;width:50px;height:50px;margin:0 auto 12px;border-radius:50%;background:var(--ink);color:var(--surf);font-style:normal;font-weight:700;font-size:18px;box-shadow:0 0 0 7px var(--bg)}
+.way li:first-child i,.way li:last-child i{background:var(--acc);color:#fff}
+
+/* портал */
+.gatep{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:36px;align-items:center;background:var(--surf);border:1px solid var(--line);border-radius:18px;padding:36px}
+.gatep h2{margin-bottom:14px}
+.gatep p{font-size:17px;color:var(--mut);max-width:42ch}
+.gatep .co-btn{margin-top:22px}
+.mini{border:1px solid var(--line);border-radius:14px;background:var(--bg);overflow:hidden;text-decoration:none;color:inherit;display:block}
+.mini .bar{display:flex;align-items:center;gap:8px;background:var(--top);color:var(--topink);padding:10px 14px;font-size:14px;font-weight:600}
+.mini .bar .mark{width:26px;height:26px;font-size:10px;border-radius:6px}
+.mini .in{padding:16px;display:grid;gap:10px}
+.mini .card{background:var(--surf);border:1px solid var(--line);border-radius:10px;padding:14px}
+.mini .ttl{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.mini .ttl b{font-weight:600}
+.mini .steps{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:12px}
+.mini .steps i{height:8px;border-radius:4px;background:var(--line)}
+.mini .steps i.d{background:var(--ink)}
+.mini .steps i.n{background:var(--acc)}
+
+.co-end{margin-top:72px;background:var(--top);color:#BCC7D1;font-size:14px}
+.co-end .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;padding-block:26px}
+.co-end .brand{margin-right:auto;color:var(--topink)}
+.co-end a:not(.brand){color:#D5DCE2}
+.co-end p{flex-basis:100%;font-size:13px}
+
+@media(max-width:1000px){.serv{grid-template-columns:repeat(2,minmax(0,1fr))}.gatep{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:820px){
+  .co-hero .wrap{grid-template-columns:minmax(0,1fr);padding-block:36px 40px;gap:28px}
+  .co-hero svg{max-width:440px}
+  .co-nav{display:none}
+  .way{grid-template-columns:minmax(0,1fr);gap:14px}
+  .way::before{left:21px;right:auto;top:10px;bottom:10px;width:4px;height:auto}
+  .way li{display:flex;align-items:center;gap:16px;text-align:left;padding:0;font-size:17px}
+  .way i{width:46px;height:46px;margin:0;flex:none}
+}
+@media(max-width:520px){.serv{grid-template-columns:minmax(0,1fr)}.gatep{padding:22px 18px}.co-sec{padding-top:48px}.co-btn{width:100%;justify-content:center}}

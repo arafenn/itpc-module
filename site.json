@@ -1,0 +1,8 @@
+{
+  "_comment": "Заполняется вручную. Пустые поля на главной странице не показываются.",
+  "team": [],
+  "teamExample": [{ "name": "", "role": "" }],
+  "supervisor": "",
+  "presentationUrl": "",
+  "domain": ""
+}

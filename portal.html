@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Личный кабинет ITPC</title>
+<meta name="description" content="Клиентский портал ITPC с модулем управления и передачи IT-решений: заявка, модерация, SLA, приёмка, акт и показатели качества на тестовых данных.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/portal.css">
+<link rel="stylesheet" href="assets/css/site.css">
+</head><body>
+<header class="top pad">
+  <a class="brand" href="./"><div class="mark">ITPC</div><div><b>Клиентский портал</b><small>На сайт ITPC</small></div></a>
+  <span class="demo">Демо-режим</span>
+  <span class="clock" id="clock"></span>
+  <div class="seg" role="group" aria-label="Роль"><button id="r-client" data-a="role" data-v="client">Клиент</button><button id="r-manager" data-a="role" data-v="manager">Менеджер ITPC</button></div>
+  <button class="tbtn bell" id="bell" data-a="bell">Уведомления<i id="bellN" hidden></i></button>
+  <button class="tbtn" id="pause" data-a="pause">Пауза</button>
+  <button class="tbtn go" id="tourBtn" data-a="tour">Демо-сценарий</button>
+  <button class="tbtn" data-a="reset">Сбросить</button>
+</header>
+<div class="shell pad">
+  <nav class="side" id="nav" aria-label="Разделы портала"></nav>
+  <main id="view"></main>
+  <aside class="logcol"><div class="panel"><div class="hd" style="margin-bottom:6px"><h3>Журнал событий</h3><span class="sub" id="logN"></span></div><ul class="log" id="log"></ul></div></aside>
+</div>
+<div class="toast" id="toast" hidden></div>
+<div class="tour pad" id="tour" hidden><p id="tourTxt"></p><button class="tbtn" id="tourPause" data-a="tourPause">Пауза</button><button class="tbtn" data-a="tourStop">Остановить</button></div>
+<script type="module" src="assets/js/demo.js"></script>
+</body></html>

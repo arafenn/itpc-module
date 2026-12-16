@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>О проекте: модуль управления и передачи IT-решений ITPC</title>
+<meta name="description" content="Экзаменационный проект по дисциплине «Управление бизнес-процессами и проектами»: модуль клиентского портала ITPC, через который каждое IT-решение проходит семь этапов от заявки до сопровождения.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/portal.css">
+<link rel="stylesheet" href="assets/css/site.css">
+</head><body>
+<header class="top pad">
+  <a class="brand" href="./"><div class="mark">ITPC</div><div><b>Модуль сдачи IT-решений</b><small>На сайт ITPC</small></div></a>
+  <a class="tbtn go" href="portal">Открыть портал</a>
+</header>
+
+<main class="about pad">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">Экзаменационный итоговый проект · УБП</p>
+      <h1>Разработка модуля управления и передачи <em>IT-решений</em> клиентам компании ITPC</h1>
+      <p class="lead">Модуль встроен в клиентский портал. Через него каждое IT-решение проходит один маршрут из семи этапов: от заявки клиента до акта сдачи-приёмки и сопровождения по SLA.</p>
+      <div class="row"><a class="btn pri link" href="portal">Открыть портал</a><a class="btn link" id="pres" href="#" hidden target="_blank" rel="noopener">Презентация</a></div>
+    </div>
+    <div class="facts" aria-label="Ключевые цифры плана">
+      <div class="fact"><b>42</b><span>рабочих дня, со 2 ноября по 30 декабря 2026 г.</span></div>
+      <div class="fact"><b>22</b><span>пакета работ в ИСР</span></div>
+      <div class="fact"><b>37</b><span>операций, 11 из них прямо создают модуль</span></div>
+      <div class="fact"><b>18</b><span>рисков в реестре, 7 высоких</span></div>
+      <div class="fact wide"><b>4 258 787 тг</b><span>бюджет проекта вместе с резервом на риски</span></div>
+    </div>
+  </section>
+
+  <section class="sec two">
+    <div class="panel"><h3>Проблема</h3><p class="sub" style="margin-top:8px;font-size:15px">В ITPC нет единого порядка сдачи IT-решений клиентам. Документацию передают не полностью, сроки сдвигаются, часть требований выясняется уже после внедрения. Доработки компания оплачивает сама, а клиенты остаются недовольны.</p><p class="sub" style="font-size:15px">Проблема возникает на стыке разработки и сдачи, поэтому шаблоном документа её не решить: нужен один инструмент, через который проходит каждая сдача.</p></div>
+    <div class="panel"><h3>Цель</h3><p class="sub" style="margin-top:8px;font-size:15px">Разработать модуль управления и передачи IT-решений клиентам и встроить его в клиентский портал на Jira Service Management с общей базой данных, связанный с Jira, GitLab и Confluence.</p><p class="sub" style="font-size:15px">Клиент видит этап заявки, срок по SLA, приёмку и акт в своём кабинете, а компания получает данные для всех критериев качества.</p></div>
+  </section>
+
+  <section class="sec">
+    <h2>Маршрут заявки: семь этапов</h2>
+    <p class="sub" style="margin:-6px 0 18px">На проверках между этапами заявка может вернуться назад, поэтому ошибка не доходит до клиента</p>
+    <ol class="flow">
+      <li><span class="dot">1</span><div class="card"><b>Модерация</b><span class="actor a-cl">Клиент · Модуль · Менеджер ITPC</span><p>Клиент подаёт заявку. Модуль проверяет поля, присваивает номер и запускает таймер SLA. Менеджер модерирует и назначает РП.</p></div><div class="gate"><b>Заявка полная?</b><span>нет: вернуть клиенту на уточнение</span></div></li>
+      <li><span class="dot">2</span><div class="card"><b>ТЗ и чек-лист</b><span class="actor a-team">Команда ITPC</span><p>Аналитик готовит ТЗ по ГОСТ 34.602-2020 и чек-лист требований.</p></div><div class="gate"><b>Клиент согласовал ТЗ?</b><span>нет: уточнить требования</span></div></li>
+      <li><span class="dot">3</span><div class="card"><b>Разработка</b><span class="actor a-team">Команда ITPC</span><p>Решение разрабатывается спринтами Scrum, статус виден клиенту в модуле.</p></div></li>
+      <li><span class="dot">4</span><div class="card"><b>Тестирование</b><span class="actor a-ci">GitLab CI/CD</span><p>Конвейер собирает версию и запускает автотесты. Версия с ошибками клиенту не уходит.</p></div><div class="gate"><b>Тесты пройдены?</b><span>нет: исправить ошибки в разработке</span></div></li>
+      <li><span class="dot">5</span><div class="card"><b>Приёмка (UAT)</b><span class="actor a-cl">Клиент</span><p>Клиент проверяет каждое требование по чек-листу, который модуль собрал из заявки.</p></div><div class="gate"><b>Требования подтверждены?</b><span>нет: замечания в доработку</span></div></li>
+      <li><span class="dot">6</span><div class="card"><b>Передача и акт</b><span class="actor a-mgr">Менеджер ITPC · Клиент</span><p>Менеджер передаёт комплект документации и кода. Клиент подписывает акт и заполняет анкету CSAT, модуль пересчитывает показатели.</p></div></li>
+      <li><span class="dot">7</span><div class="card"><b>Сопровождение</b><span class="actor a-team">Команда ITPC</span><p>Обращения по SLA на Kanban-доске.</p></div><div class="gate end"><b>Решение в эксплуатации</b></div></li>
+    </ol>
+  </section>
+
+  <section class="sec">
+    <h2>Шесть критериев качества из устава</h2>
+    <div class="crit">
+      <div><b>95 %</b><span>требований подтверждаются с первого предъявления</span></div>
+      <div><b>100 %</b><span>сдач идут с полным комплектом документации и кода</span></div>
+      <div><b>−30 %</b><span>доработок после сдачи: не больше 0,7 на решение вместо 1,0</span></div>
+      <div><b>4,5 из 5</b><span>оценка клиентов CSAT, не ниже</span></div>
+      <div><b>95 %</b><span>обращений и первых ответов закрываются в сроки SLA</span></div>
+      <div><b>90 %</b><span>решений сдаются в согласованный срок</span></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>Что проверяет модуль</h2>
+    <ul class="proof">
+      <li><b>Заявку с ошибками</b>не отправляет: проверяет каждое поле при вводе и показывает, что исправить</li>
+      <li><b>Неполную заявку</b>менеджер не может принять, а вернуть её можно только с комментарием</li>
+      <li><b>Срок первого ответа</b>считает в рабочих часах по календарю и при просрочке эскалирует</li>
+      <li><b>Версию с упавшими тестами</b>GitLab CI/CD не передаёт клиенту на приёмку</li>
+      <li><b>Акт</b>подписывается только при полном комплекте: 5 позиций из 5</li>
+      <li><b>Показатели качества</b>пересчитывает сразу после оценки клиента</li>
+    </ul>
+  </section>
+
+  <section class="sec" id="teamSec" hidden>
+    <h2>Команда проекта</h2>
+    <p class="sub" id="supervisor" style="margin:-6px 0 14px" hidden></p>
+    <div class="team" id="team"></div>
+  </section>
+
+  <p class="foot">Учебный проект по дисциплине «Управление бизнес-процессами и проектами». Компания ITPC, её клиенты и все данные в демо-режиме вымышленные.</p>
+</main>
+<script type="module" src="assets/js/about.js"></script>
+</body></html>

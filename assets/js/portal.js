@@ -1,0 +1,63 @@
+// Разделы личного кабинета вокруг модуля: главная, услуги, документы.
+// Общие для /portal (данные в браузере) и /app (данные с сервера).
+import { esc, fd, pd, pl, ST, KIT } from './rules.js';
+
+// Услуги ITPC, подключённые у клиентов. Данные тестовые.
+const SERVICES = [
+  ['ТОО «Каспий Логистик»', 'Сервер для 1С', 'Серверы', 'до 31.12.2027'],
+  ['ТОО «Каспий Логистик»', 'Резервное копирование', 'Серверы', 'до 31.12.2027'],
+  ['ТОО «Каспий Логистик»', 'Поддержка по SLA', 'Поддержка', 'до 30.06.2027'],
+  ['ТОО «Steppe Retail»', 'Портал дилеров', 'Поддержка', 'до 09.12.2027'],
+  ['ТОО «Алтын Трейд»', 'Облачный сервер', 'Серверы', 'до 31.03.2027'],
+];
+const ICON = {
+  'Серверы': '<rect x="5" y="5" width="30" height="13" rx="3"/><rect x="5" y="22" width="30" height="13" rx="3"/><path d="M12 11.5h.1M12 28.5h.1M19 11.5h10M19 28.5h10"/>',
+  'Поддержка': '<path d="M6 23v-3a14 14 0 0 1 28 0v3"/><rect x="4" y="21" width="8" height="11" rx="3"/><rect x="28" y="21" width="8" height="11" rx="3"/><path d="M32 32c0 3-4 4-9 4"/>',
+};
+
+export function portalViews(S) {
+  const client = S.role === 'client';
+  const reqs = S.reqs.filter(r => !client || r.client === S.client);
+  const serv = SERVICES.filter(x => !client || x[0] === S.client);
+
+  // Что сейчас ждёт именно этого пользователя.
+  const todo = reqs.flatMap(r => {
+    if (client) {
+      if (r.returned) return [[r, 'Уточнить заявку', 'open', r.id]];
+      if (r.stage === 4) return [[r, 'Принять работу', 'goUat', r.id]];
+      if (r.stage === 5 && KIT.every(k => r.kit[k[0]])) return [[r, 'Подписать акт', 'goAct', r.id]];
+      return [];
+    }
+    if (r.stage === 0 && !r.returned) return [[r, 'Проверить заявку', 'go', 'mod']];
+    if (r.stage === 5 && !KIT.every(k => r.kit[k[0]])) return [[r, 'Передать документы', 'goAct', r.id]];
+    return [];
+  });
+  const active = reqs.filter(r => r.stage < 6);
+
+  const home = () => `<div class="stack">
+    <div class="hd"><h2>${client ? esc(S.client) : 'Рабочее место ITPC'}</h2>${client ? '<button class="btn pri" data-a="go" data-v="new">Новая заявка</button>' : ''}</div>
+    <div class="tiles">
+      <button class="tile" data-a="go" data-v="list"><b>${active.length}</b><span>${pl(active.length, 'заявка', 'заявки', 'заявок')} в работе</span></button>
+      <button class="tile" data-a="go" data-v="srv"><b>${serv.length}</b><span>${pl(serv.length, 'услуга', 'услуги', 'услуг')}</span></button>
+      <button class="tile" data-a="go" data-v="docs"><b>${docsOf().length}</b><span>${pl(docsOf().length, 'документ', 'документа', 'документов')}</span></button>
+    </div>
+    ${todo.length ? `<div class="panel"><h3>Ждёт вас</h3><ul class="todo">${todo.map(([r, t, a, v]) => `<li><span><b>${esc(r.title)}</b><small>${r.id}${client ? '' : ', ' + esc(r.client)}</small></span><button class="btn pri" data-a="${a}" data-v="${v}">${t}</button></li>`).join('')}</ul></div>` : ''}
+    <div class="panel"><h3>В работе</h3><div class="prog">${active.map(r => `<button data-a="open" data-v="${r.id}"><span class="ttl"><b>${esc(r.title)}</b><span class="chip ${r.returned ? 'warn' : 'acc'}">${r.returned ? 'нужно уточнение' : ST[r.stage][0]}</span></span><span class="steps" aria-hidden="true">${ST.map((_, i) => `<i class="${i < r.stage ? 'd' : i === r.stage ? 'n' : ''}"></i>`).join('')}</span><small>срок ${fd(pd(r.due))}</small></button>`).join('') || '<p class="sub">Заявок в работе нет</p>'}</div></div>
+  </div>`;
+
+  const services = () => `<div class="stack"><div class="hd"><h2>${client ? 'Мои услуги' : 'Услуги клиентов'}</h2></div>
+    <div class="srv">${serv.map(x => `<div class="panel"><svg viewBox="0 0 40 40" aria-hidden="true">${ICON[x[2]]}</svg><h3>${esc(x[1])}</h3><p class="sub">${client ? '' : esc(x[0]) + '<br>'}${x[3]}</p><span class="chip ok">Работает</span></div>`).join('') || '<div class="panel empty">Подключённых услуг нет</div>'}</div></div>`;
+
+  function docsOf() {
+    return reqs.flatMap(r => {
+      const a = [];
+      if (r.stage > 1) a.push([r, 'Техническое задание', 'согласовано', 'ok', 'open']);
+      if (r.stage === 6) a.push([r, 'Акт сдачи-приёмки', 'подписан', 'ok', 'open']);
+      else if (r.stage === 5) a.push([r, 'Акт сдачи-приёмки', 'ждёт подписи', 'warn', 'goAct']);
+      return a;
+    });
+  }
+  const docs = () => `<div class="stack"><div class="hd"><h2>Документы</h2></div><div class="panel"><ul class="todo docs">${docsOf().map(([r, t, st, cls, a]) => `<li><span><b>${t}</b><small>${r.id}, ${esc(r.title)}</small></span><span class="row"><span class="chip ${cls}">${st}</span><button class="btn" data-a="${a}" data-v="${r.id}">Открыть</button></span></li>`).join('') || '<li>Документов пока нет</li>'}</ul></div></div>`;
+
+  return [['home', 'Главная', home], ['srv', client ? 'Мои услуги' : 'Услуги клиентов', services], ['docs', 'Документы', docs]];
+}
